@@ -68,7 +68,7 @@ function parseArgs(argv) {
         music: false,
         offline: false,
         qaDrill: false,
-        imageModel: "openmoss/moss-image",
+        imageModel: "microsoft/mai-image-2.7-flash",
         videoModel: "auto", // auto (minimax/minimax-h3 hero + alibaba/wan-2.2-fast secondary) | explicit model ID
         ttsModel: "microsoft/mai-voice-2.1-flash",
         musicModel: "elevenlabs/music-v2",

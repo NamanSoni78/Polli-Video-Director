@@ -24,3 +24,8 @@
   4. **Explicit Image-Only Budget Mode**: `--image-only` / `--mode=image-only` default guaranteeing zero generative video model calls.
   5. **Direct MP4 Download Tip + `PROBLEMS_REPORT.md` #9**: Documented `media.pollinations.ai` `CSP: default-src 'none'; sandbox` header blocking Chrome's inline player and added `curl -L -o final.mp4` output.
 - **Verification**: All **10/10 unit tests** pass (`npm test`), `agent.ts` is `57,997` bytes (`< 65,536`).
+
+## 2026-12-14 — v2.3 MAI Image 2.7 Flash Default & Computer MCP Heavy-Edit Engine
+- Switched default image model to `microsoft/mai-image-2.7-flash` (verified live on `gen.pollinations.ai/image/models`, `paid_only: false`) with automatic fallback chain `openmoss/moss-image` → `black-forest-labs/flux.1-schnell`, plus `--image-model=mai|moss|flux|<id>`.
+- Added `--heavy-edit` + automatic `computer` MCP heavy-edit compositor fallback in `agent.ts`: when `--heavy-edit` is requested or `ffmpeg:runFfmpeg` hits a timeout/deadline error, `agent.ts` offloads media download, FFmpeg compositing, and `assets publish` directly to `computer:bash`.
+- **Verification**: All **11/11 unit tests** pass (`npm test`), `agent.ts` is `61,778` bytes (`< 65,536`).

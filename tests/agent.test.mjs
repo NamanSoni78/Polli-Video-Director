@@ -210,13 +210,16 @@ function createMockRuntime({ failQaFirstPass = false, forcePlannerFail = false }
         }
         if (server === "computer" && tool === "bash") {
             const isSrt = String(args.command || "").includes("subtitles.srt");
+            const isHeavy = String(args.command || "").includes("heavy_cut.mp4");
             return {
                 content: [
                     {
                         type: "text",
                         text: isSrt
                             ? "Published: https://media.pollinations.ai/subtitles.srt"
-                            : "Published: https://media.pollinations.ai/filtergraph.txt",
+                            : isHeavy
+                              ? "Published: https://media.pollinations.ai/heavy-cut.mp4"
+                              : "Published: https://media.pollinations.ai/filtergraph.txt",
                     },
                 ],
             };
@@ -280,7 +283,7 @@ test("returns help markdown cleanly for greeting queries without spending tools"
     const json = await res.json();
     assert.equal(json.status, "completed");
     assert.match(json.output[0].content[0].text, /GPT-6 Luna/);
-    assert.match(json.output[0].content[0].text, /MOSS Image/);
+    assert.match(json.output[0].content[0].text, /MAI Image 2\.7 Flash/);
     assert.match(json.output[0].content[0].text, /Image-Only Budget Mode/);
     assert.equal(rt.mcpCalls.length, 0);
 });
@@ -310,7 +313,7 @@ test("low-budget default uses GPT-6 Luna, MOSS Image, MAI Voice, eased scripts, 
     assert.equal(rt.chatCalls[0].body.model, "openai/gpt-6-luna");
     const imgCalls = rt.mcpCalls.filter((c) => c.tool === "generateImage");
     assert.ok(imgCalls.length >= 2);
-    assert.ok(imgCalls.every((c) => c.args.model === "openmoss/moss-image"));
+    assert.ok(imgCalls.every((c) => c.args.model === "microsoft/mai-image-2.7-flash"));
 
     const ttsCalls = rt.mcpCalls.filter((c) => c.tool === "generateAudio");
     assert.equal(ttsCalls.length, 4);
@@ -525,4 +528,32 @@ test("v2.2 FFmpeg filtergraph uses 24fps, ultrafast preset, and 44100 Hz resampl
     assert.match(text, /fps=24/);
     assert.match(text, /loudnorm=I=-16:TP=-1\.5:LRA=11,aresample=44100/);
     assert.match(text, /curl -L -o/);
+});
+
+test("v2.3 --heavy-edit routes compositing through computer:bash and defaults to microsoft/mai-image-2.7-flash", async () => {
+    const { agent } = await loadAgent();
+    const rt = createMockRuntime();
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+                input: "SaaS launch video with kinetic typography --image-only --heavy-edit",
+                stream: false,
+            }),
+        }),
+        pollinations: rt.pollinations,
+        mcp: rt.mcp,
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    const text = json.output[0].content[0].text;
+    const imgCalls = rt.mcpCalls.filter((c) => c.tool === "generateImage");
+    assert.ok(imgCalls.length >= 2);
+    assert.ok(imgCalls.every((c) => c.args.model === "microsoft/mai-image-2.7-flash"));
+    const heavyCalls = rt.mcpCalls.filter(
+        (c) => c.server === "computer" && c.tool === "bash" && String(c.args.command || "").includes("heavy_cut.mp4"),
+    );
+    assert.ok(heavyCalls.length >= 1, "Expected computer:bash heavy-edit render");
+    assert.match(text, /heavy-cut\.mp4/);
 });

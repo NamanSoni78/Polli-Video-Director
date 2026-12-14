@@ -146,13 +146,14 @@ interface DirectorOptions {
     ttsModel: string;
     musicModel: string;
     qaDrill: boolean;
+    heavyEdit: boolean;
     cleanPrompt: string;
 }
 
 const PLANNER_MODELS = ["openai/gpt-6-luna", "openai/gpt-6.1-terra", "z-ai/glm-5.3-flash"] as const;
 const VISION_MODELS = ["openai/gpt-6-luna", "openai/gpt-6.1-terra", "z-ai/glm-5.3-flash"] as const;
-const DEFAULT_IMAGE_MODEL = "openmoss/moss-image";
-const FALLBACK_IMAGE_MODEL = "black-forest-labs/flux.1-schnell";
+const DEFAULT_IMAGE_MODEL = "microsoft/mai-image-2.7-flash";
+const IMAGE_FALLBACK_CHAIN = ["openmoss/moss-image", "black-forest-labs/flux.1-schnell"] as const;
 const VIDEO_MODEL_FAST = "alibaba/wan-2.2-fast";
 const VIDEO_MODEL_H3 = "minimax/minimax-h3";
 const DEFAULT_TTS_MODEL = "microsoft/mai-voice-2.1-flash";
@@ -282,9 +283,10 @@ function parseOptions(rawPrompt: string): DirectorOptions {
     let videoModel = "auto";
     let ttsModel = DEFAULT_TTS_MODEL;
     let qaDrill = false;
+    let heavyEdit = false;
 
     const flagRegex =
-        /--(mode|image-only|low-budget|with-video|dry-run|plan-only|aspect|voice|shots|image-model|video-model|tts-model|music|qa-drill)(?:=(\S+))?/gi;
+        /--(mode|image-only|low-budget|with-video|dry-run|plan-only|aspect|voice|shots|image-model|video-model|tts-model|music|qa-drill|heavy-edit)(?:=(\S+))?/gi;
     text = text.replace(flagRegex, (_m, keyRaw: string, valRaw?: string) => {
         const key = keyRaw.toLowerCase();
         const val = (valRaw ?? "").trim();
@@ -301,13 +303,24 @@ function parseOptions(rawPrompt: string): DirectorOptions {
         }
         if (key === "music") includeMusic = true;
         if (key === "qa-drill") qaDrill = true;
+        if (key === "heavy-edit") heavyEdit = true;
         if (key === "aspect" && (val === "16:9" || val === "9:16" || val === "1:1")) aspect = val;
         if (key === "voice" && val) voice = resolveVoice(val);
         if (key === "shots") {
             const n = Number.parseInt(val, 10);
             if (Number.isFinite(n) && n >= 2 && n <= 6) shotCount = n;
         }
-        if (key === "image-model" && val) imageModel = val;
+        if (key === "image-model" && val) {
+            const li = val.toLowerCase();
+            imageModel =
+                li === "mai" || li === "mai-image" || li === "mai-2.7-flash"
+                    ? DEFAULT_IMAGE_MODEL
+                    : li === "moss" || li === "moss-image"
+                      ? "openmoss/moss-image"
+                      : li === "flux" || li === "schnell"
+                        ? "black-forest-labs/flux.1-schnell"
+                        : val;
+        }
         if (key === "video-model" && val) {
             const lv = val.toLowerCase();
             videoModel =
@@ -326,6 +339,7 @@ function parseOptions(rawPrompt: string): DirectorOptions {
             text,
         );
     if (/\b(dry[- ]?run|plan[- ]?only|estimate only)\b/i.test(text)) dryRun = true;
+    if (/\b(heavy[- ]?edit|use computer|computer edit|burned[- ]?in captions?)\b/i.test(text)) heavyEdit = true;
     if (forbidVideo) {
         mode = "image-only";
     } else if (/\b(ai video clips?|generated video clips?|use video clips?|wan ?2\.2|minimax[- ]?h3|h3 video)\b/i.test(text)) {
@@ -349,6 +363,7 @@ function parseOptions(rawPrompt: string): DirectorOptions {
         ttsModel,
         musicModel: DEFAULT_MUSIC_MODEL,
         qaDrill,
+        heavyEdit,
         cleanPrompt: text.replace(/\s+/g, " ").trim(),
     };
 }
@@ -599,7 +614,7 @@ async function generateShotVisual(
     }
 
     const fullPrompt = `${shot.visualPrompt || shot.title}. ${plan.styleBible}. Clean editorial framing, balanced exposure, no watermark.`;
-    const candidates = opts.imageModel === FALLBACK_IMAGE_MODEL ? [opts.imageModel] : [opts.imageModel, FALLBACK_IMAGE_MODEL];
+    const candidates = Array.from(new Set([opts.imageModel, ...IMAGE_FALLBACK_CHAIN]));
     let lastErr: unknown;
     for (const model of candidates) {
         try {
@@ -608,7 +623,7 @@ async function generateShotVisual(
                 stage: `Shot ${shot.id}`,
                 resource: `pollinations:${model}`,
                 tier: "quest",
-                estimatedUsd: model.includes("schnell") ? 0.002 : 0.004,
+                estimatedUsd: model.includes("schnell") ? 0.002 : model.includes("mai-image") ? 0.005 : 0.004,
                 note: `Keyframe (${dims.size}) + scripted ${shot.motion}`,
             });
             return { url: extractMcpUrl(res), isVideo: false, modelUsed: model };
@@ -848,6 +863,7 @@ async function renderCut(
     costs: CostEntry[],
     label: string,
     signal: AbortSignal,
+    opts?: DirectorOptions,
 ): Promise<{ videoUrl: string; srtUrl: string | null; usedFilterScript: boolean }> {
     const sources: string[] = [];
     const args: string[] = [];
@@ -885,9 +901,64 @@ async function renderCut(
 
     // ultrafast + crf 23 keeps hosted Alpine CPU encodes fast and comfortably under the 110s timeout
     args.push("-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart");
-    const res = await mcp("ffmpeg", "runFfmpeg", { sources, args, outputExtension: "mp4" }, signal);
-    costs.push({ stage: label, resource: "ffmpeg:runFfmpeg", tier: "quest", estimatedUsd: 0.00025, note: `${label} MP4 (${usedFilterScript ? "filter_complex_script" : "inline"})` });
-    return { videoUrl: extractMcpUrl(res), srtUrl, usedFilterScript };
+
+    const runHeavyViaComputer = async (): Promise<{ videoUrl: string; srtUrl: string | null } | null> => {
+        try {
+            const mediaSources = usedFilterScript ? sources.slice(0, -1) : sources;
+            await mcp(
+                "computer",
+                "javascript",
+                {
+                    code: `export default async () => {
+  const fs = await import("node:fs/promises");
+  await fs.mkdir("/workspace/polli-director", { recursive: true });
+  await fs.writeFile("/workspace/polli-director/filtergraph.txt", ${JSON.stringify(filtergraph)}, "utf8");
+  await fs.writeFile("/workspace/polli-director/subtitles.srt", ${JSON.stringify(srt)}, "utf8");
+  await fs.writeFile("/workspace/polli-director/sources.json", ${JSON.stringify(JSON.stringify(mediaSources))}, "utf8");
+  return { ok: true };
+};`,
+                },
+                signal,
+            );
+            const bashScript = [
+                "set -e",
+                "command -v ffmpeg >/dev/null 2>&1 || exit 42",
+                "cd /workspace/polli-director",
+                `node -e 'const fs=require("fs");const s=JSON.parse(fs.readFileSync("sources.json","utf8"));(async()=>{for(let i=0;i<s.length;i++){const r=await fetch(s[i]);fs.writeFileSync("in_"+i,Buffer.from(await r.arrayBuffer()));}})()'`,
+                `INPUTS=""; for i in $(seq 0 ${mediaSources.length - 1}); do INPUTS="$INPUTS -i in_$i"; done`,
+                `ffmpeg -y $INPUTS -filter_complex_script filtergraph.txt -map "[vout]" -map "[aout]" -c:v libx264 -preset veryfast -crf 22 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart heavy_cut.mp4`,
+                "assets publish /workspace/polli-director/heavy_cut.mp4",
+            ].join(" && ");
+            const compRes = await mcp("computer", "bash", { command: bashScript }, signal);
+            const compUrl = extractMcpUrl(compRes);
+            let compSrt = srtUrl;
+            if (!compSrt) {
+                try {
+                    compSrt = extractMcpUrl(await mcp("computer", "bash", { command: "assets publish /workspace/polli-director/subtitles.srt" }, signal));
+                } catch {}
+            }
+            costs.push({ stage: label, resource: "computer:bash", tier: "quest", estimatedUsd: 0.0005, note: `${label} heavy-edit MP4 via computer MCP` });
+            return { videoUrl: compUrl, srtUrl: compSrt };
+        } catch {
+            return null;
+        }
+    };
+
+    if (opts?.heavyEdit) {
+        const heavy = await runHeavyViaComputer();
+        if (heavy) return { videoUrl: heavy.videoUrl, srtUrl: heavy.srtUrl, usedFilterScript: true };
+    }
+
+    try {
+        const res = await mcp("ffmpeg", "runFfmpeg", { sources, args, outputExtension: "mp4" }, signal);
+        costs.push({ stage: label, resource: "ffmpeg:runFfmpeg", tier: "quest", estimatedUsd: 0.00025, note: `${label} MP4 (${usedFilterScript ? "filter_complex_script" : "inline"})` });
+        return { videoUrl: extractMcpUrl(res), srtUrl, usedFilterScript };
+    } catch (ffmpegErr) {
+        // Automatic heavy-edit fallback to computer MCP if ffmpeg MCP times out or rejects
+        const heavy = await runHeavyViaComputer();
+        if (heavy) return { videoUrl: heavy.videoUrl, srtUrl: heavy.srtUrl, usedFilterScript: true };
+        throw ffmpegErr;
+    }
 }
 
 async function extractContactSheet(
@@ -962,17 +1033,17 @@ Flag pass=false if any frame is dark/underexposed, blank, clipped, or mismatched
 
 function buildHelpMarkdown(): string {
     return [
-        "# Polli-Video-Director v2.2",
+        "# Polli-Video-Director v2.3",
         "",
-        "Turns any prompt into a finished, narrated, visually-verified MP4 using **GPT-6 Luna**, **MOSS Image**, **Microsoft MAI Voice 2.1 Flash**, `visuals` MCP charts/diagrams, and fast 24fps FFmpeg code compositing.",
+        "Turns any prompt into a finished, narrated, visually-verified MP4 using **GPT-6 Luna**, **MAI Image 2.7 Flash**, **Microsoft MAI Voice 2.1 Flash**, `visuals` MCP charts/diagrams, and fast 24fps FFmpeg code compositing.",
         "",
         "### Modes",
-        "- **Image-Only Budget Mode (Default — `--image-only` / `--low-budget`)**: **ZERO generative video models** (~$0.015/video on quest credit). Animates `openmoss/moss-image` stills with eased FFmpeg camera scripts + animated timeline bar.",
+        "- **Image-Only Budget Mode (Default — `--image-only` / `--low-budget`)**: **ZERO generative video models** (~$0.015/video on quest credit). Animates `microsoft/mai-image-2.7-flash` stills with eased FFmpeg camera scripts + animated timeline bar.",
         "- **Dry-Run Planner (`--dry-run`)**: Plans shots and shows exact estimated cost (~$0.0003) before rendering.",
         "- **Cinematic AI Video Mode (`--mode=video` / `--with-video`, Paid Opt-In)**: Dual routing via `minimax/minimax-h3` (hero) + `alibaba/wan-2.2-fast` (fast).",
         "",
         "### Flags",
-        "`--mode=image-only|low-budget|hybrid|video` · `--image-only` · `--dry-run` · `--aspect=16:9|9:16|1:1` · `--voice=harper|priya|dhruv|arjun|kavya|en-US-Harper` · `--shots=2..6` · `--video-model=auto|wan|h3` · `--music` · `--qa-drill`",
+        "`--mode=image-only|low-budget|hybrid|video` · `--image-only` · `--dry-run` · `--aspect=16:9|9:16|1:1` · `--voice=harper|priya|dhruv|arjun|kavya|en-US-Harper` · `--shots=2..6` · `--image-model=mai|moss|flux` · `--video-model=auto|wan|h3` · `--heavy-edit` · `--music` · `--qa-drill`",
     ].join("\n");
 }
 
@@ -1032,7 +1103,7 @@ export default async function agent({ request, pollinations, mcp }: AgentContext
             opts.mode === "video"
                 ? `AI Video (${opts.videoModel === "auto" ? "minimax-h3 + wan-2.2-fast" : opts.videoModel})`
                 : opts.mode === "image-only" || opts.mode === "low-budget"
-                  ? "Image-Only Budget Mode (Zero Video Models — MOSS Image + Eased 24fps Camera Scripts)"
+                  ? "Image-Only Budget Mode (Zero Video Models — MAI Image 2.7 Flash + Eased 24fps Camera Scripts)"
                   : "Quest-Credit Hybrid (Zero Video Models)";
 
         emitDelta(
@@ -1105,7 +1176,7 @@ export default async function agent({ request, pollinations, mcp }: AgentContext
         const musicInputIndex = musicUrl ? assets.length * 2 : null;
         let comp = buildFiltergraphCode(assets, plan, musicInputIndex, transitionDuration);
         log(`Stage 3: Compositing Cut v1 (${comp.totalDurationSec}s @ ${FPS}fps, ${comp.filtergraph.length} chars, adelay frame-locked)...`);
-        const cut = await renderCut(mcp, assets, musicUrl, comp.filtergraph, comp.srt, costs, "Cut v1", request.signal);
+        const cut = await renderCut(mcp, assets, musicUrl, comp.filtergraph, comp.srt, costs, "Cut v1", request.signal, opts);
         const cut1Probe = await probeDurationSec(mcp, cut.videoUrl, costs, "cut-v1.mp4", request.signal);
         log(`Cut v1 rendered: ${cut.videoUrl} (${cut1Probe.durationSec.toFixed(2)}s).`);
 
@@ -1150,7 +1221,7 @@ export default async function agent({ request, pollinations, mcp }: AgentContext
                 healed = true;
                 for (const fix of appliedFixes) log(`Self-Heal Fix: ${fix}`);
                 comp = buildFiltergraphCode(assets, plan, musicInputIndex, transitionDuration);
-                const cut2 = await renderCut(mcp, assets, musicUrl, comp.filtergraph, comp.srt, costs, "Cut v2 (Healed)", request.signal);
+                const cut2 = await renderCut(mcp, assets, musicUrl, comp.filtergraph, comp.srt, costs, "Cut v2 (Healed)", request.signal, opts);
                 finalVideoUrl = cut2.videoUrl;
                 finalSrtUrl = cut2.srtUrl ?? finalSrtUrl;
                 contactSheetUrl = await extractContactSheet(mcp, finalVideoUrl, assets.length, comp.totalDurationSec, costs, request.signal);
