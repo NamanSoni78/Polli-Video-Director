@@ -89,7 +89,7 @@ Building a multi-shot, code-composited video director with visual QA on Pollinat
 - **Location**: `apps/mcp/ffmpeg/worker.js` (`FFMPEG_MAX_RUN_MS = 110_000`, `FFMPEG_MAX_MEDIA_BYTES = 100 * 1024 * 1024`).
 - **Problem**: Complex `zoompan` + `xfade` at 1080p across 6+ shots on CPU-only Alpine FFmpeg can exceed 110 seconds, causing a hard timeout right before completion.
 - **Workaround in `Polli-Video-Director`**:
-  - Default hosted renders to `1280x720` @ `30fps` (`-preset veryfast -crf 22`) and cap shot count at 4–6 shots (~20–35s total), keeping `runFfmpeg` wall time comfortably under 35s per pass.
+  - Observed in live production: `2560x1440` `zoompan` + `unsharp` + `vignette` at `30fps` took `112s` and triggered `FFmpeg deadline exceeded` on 4-shot renders. Switching to `1280x720` @ `24fps`, `1.15x` supersample (`1472x828`), removing CPU-heavy `unsharp`/`vignette`, and using `-preset ultrafast -crf 23` cuts render time by ~4–5× (~20s).
 - **Suggested Fix**:
   - Expose `-preset` guidance in `ffmpeg` MCP docs, enable multi-threaded x264 where container vCPUs allow, or allow an optional async job / higher timeout tier (e.g., 240s) for video renders.
 
@@ -103,3 +103,19 @@ Building a multi-shot, code-composited video director with visual QA on Pollinat
   5. The `POST /account/agents/<AGENT_ID>/sync` 30-second rate limit and GitHub repo description -> catalog description sync behavior could be highlighted in a quick-reference table.
 - **Suggested Fix**:
   - Add a **Runtime Limits & Gotchas** section to `BUILD_YOUR_OWN_AGENT.md` listing the exact limits above and linking to a starter `sucrase` test harness.
+
+### 9. `media.pollinations.ai` sends `CSP: default-src 'none'; sandbox` on `video/mp4`, blocking direct browser playback
+- **Location**: `media.pollinations.ai` HTTP response headers (verified live on `2026-12-14` via `curl -sSI https://media.pollinations.ai/aa4475c3-4c8e-43c7-b2be-2c2384c5f1b1`).
+- **Observed Headers**:
+  ```http
+  HTTP/2 200
+  content-type: video/mp4
+  content-length: 2951752
+  content-disposition: inline; filename*=UTF-8''ffmpeg.mp4
+  content-security-policy: default-src 'none'; style-src 'unsafe-inline'; sandbox
+  ```
+- **Problem**: Although the file is a 100% valid H.264 + AAC MP4 (`1280x720`, verified with `ffprobe`), opening the `media.pollinations.ai/<uuid>` URL directly in Chrome/Edge fails to render the native HTML5 `<video>` player because `default-src 'none'; sandbox` blocks Chrome's internal media document media/script elements. Users assume the generated video is broken or corrupted.
+- **Workaround in `Polli-Video-Director`**:
+  - Print bare copy-pasteable URLs alongside a one-line `curl -L -o final.mp4 "<url>"` command and a brief note explaining the `sandbox` CSP header.
+- **Suggested Fix**:
+  - For `video/*` and `audio/*` responses on `media.pollinations.ai`, either relax CSP to `default-src 'none'; media-src 'self'; style-src 'unsafe-inline'` (removing `sandbox`), or serve `content-disposition: attachment; filename="ffmpeg.mp4"` so clicking the link downloads a playable `.mp4` cleanly.

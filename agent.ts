@@ -1,5 +1,5 @@
 /**
- * Polli-Video-Director — Hosted Pollinations Code Agent (v2.1)
+ * Polli-Video-Director — Hosted Pollinations Code Agent (v2.2)
  *
  * CodeAct ("video as code") director built over Pollinations' hosted MCP servers:
  *   - LLM & Vision QA : openai/gpt-6-luna (quest-credit, vision-capable)
@@ -11,8 +11,8 @@
  *   - Compositor      : computer MCP (.ffmpeg + .srt) + ffmpeg MCP (-filter_complex_script)
  *
  * Modes:
- *   - low-budget (DEFAULT): $0 video-model cost; animates MOSS Image stills via
- *     2x supersampled cosine-eased FFmpeg camera scripts + font-free progress bar.
+ *   - image-only / low-budget (DEFAULT): Strictly ZERO generative video models.
+ *     Animates MOSS Image stills via fast 24fps eased FFmpeg camera scripts + code visuals.
  *   - hybrid     : Quest-credit mix of code visuals + script-animated keyframes.
  *   - video      : Paid opt-in AI clips (MiniMax H3 + Wan 2.2 Fast) + code visuals.
  *   - --dry-run  : Plans shots + estimates exact cost (~$0.0003) before spending.
@@ -50,7 +50,7 @@ type ResponsesRequest = {
 };
 
 type AspectKey = "16:9" | "9:16" | "1:1";
-type DirectorMode = "low-budget" | "hybrid" | "video";
+type DirectorMode = "image-only" | "low-budget" | "hybrid" | "video";
 type ShotEngine =
     | "ai_image"
     | "visuals_chart"
@@ -159,7 +159,8 @@ const DEFAULT_TTS_MODEL = "microsoft/mai-voice-2.1-flash";
 const FALLBACK_TTS_MODEL = "openai/tts-1";
 const DEFAULT_MUSIC_MODEL = "elevenlabs/music-v2";
 const FFMPEG_ARG_LIMIT = 1024;
-const FPS = 30;
+// 24fps cinematic cadence keeps hosted Alpine CPU FFmpeg renders ~5x faster (well under 110s cap)
+const FPS = 24;
 
 const ASPECT_DIMS: Record<AspectKey, { w: number; h: number; size: string }> = {
     "16:9": { w: 1280, h: 720, size: "1280x720" },
@@ -196,28 +197,82 @@ function resolveVoice(raw: string): string {
     return /^[a-z]{2}-[A-Z]{2}-[A-Za-z]+$/.test(clean) ? clean : "en-US-Harper";
 }
 
-function extractUserText(input: ResponsesRequest["input"]): string {
-    if (typeof input === "string") return input.trim();
-    if (!Array.isArray(input)) return "";
+function readMessageContent(content: unknown): string {
+    if (typeof content === "string") return content.trim();
+    if (!Array.isArray(content)) return "";
     const parts: string[] = [];
-    for (const item of input) {
-        if (!item || typeof item !== "object") continue;
-        if (item.role === "system" || item.role === "developer") continue;
-        if (typeof item.content === "string") parts.push(item.content);
-        else if (Array.isArray(item.content)) {
-            for (const b of item.content) {
-                if (b && typeof b === "object" && typeof (b as { text?: unknown }).text === "string") {
-                    parts.push((b as { text: string }).text);
-                }
-            }
+    for (const b of content) {
+        if (b && typeof b === "object" && typeof (b as { text?: unknown }).text === "string") {
+            parts.push((b as { text: string }).text);
         }
     }
     return parts.join("\n").trim();
 }
 
+/**
+ * Multi-turn safe extractor: returns ONLY the latest user message, plus any prior
+ * user prompt & assistant media URLs so follow-ups ("give me video link", "go")
+ * never concatenate old assistant transcripts into a broken prompt.
+ */
+function extractConversationTurns(input: ResponsesRequest["input"]): {
+    latestUser: string;
+    previousUser: string;
+    lastAssistant: string;
+} {
+    if (typeof input === "string") {
+        return { latestUser: input.trim(), previousUser: "", lastAssistant: "" };
+    }
+    if (!Array.isArray(input)) {
+        return { latestUser: "", previousUser: "", lastAssistant: "" };
+    }
+    const userMsgs: string[] = [];
+    const assistantMsgs: string[] = [];
+    for (const item of input) {
+        if (!item || typeof item !== "object") continue;
+        const role = String(item.role ?? "user").toLowerCase();
+        if (role === "system" || role === "developer") continue;
+        const txt = readMessageContent(item.content);
+        if (!txt) continue;
+        if (role === "assistant") assistantMsgs.push(txt);
+        else userMsgs.push(txt);
+    }
+    return {
+        latestUser: userMsgs[userMsgs.length - 1] ?? "",
+        previousUser: userMsgs.length >= 2 ? userMsgs[userMsgs.length - 2] : "",
+        lastAssistant: assistantMsgs[assistantMsgs.length - 1] ?? "",
+    };
+}
+
+function tryAnswerLinkFollowUp(latestUser: string, lastAssistant: string): string | null {
+    if (!lastAssistant) return null;
+    const isLinkQuery =
+        /^(give me (the )?)?(video |mp4 |download |srt |subtitle |contact sheet )?(link|url)s?\??$/i.test(
+            latestUser.trim(),
+        ) || /\b(send|share|show|give)\b.*\b(video|mp4|link|url|download)\b/i.test(latestUser.trim());
+    if (!isLinkQuery || latestUser.length > 90) return null;
+
+    const urls = Array.from(
+        new Set(lastAssistant.match(/https:\/\/media\.pollinations\.ai\/[^\s)"'<>]+/g) ?? []),
+    );
+    if (urls.length === 0) return null;
+
+    const primary = urls[0];
+    return [
+        "### Direct Media Links from Your Last Render",
+        "",
+        ...urls.map((u, i) => `- **Asset ${i + 1}:** ${u}`),
+        "",
+        "#### Download as `.mp4` (Recommended)",
+        `\`media.pollinations.ai\` sends a \`Content-Security-Policy: sandbox\` header that can block Chrome's inline player when opened directly in a tab. Download it with:`,
+        "```bash",
+        `curl -L -o video.mp4 "${primary}"`,
+        "```",
+    ].join("\n");
+}
+
 function parseOptions(rawPrompt: string): DirectorOptions {
     let text = rawPrompt;
-    let mode: DirectorMode = "low-budget";
+    let mode: DirectorMode = "image-only";
     let dryRun = false;
     let includeMusic = false;
     let aspect: AspectKey = "16:9";
@@ -229,10 +284,11 @@ function parseOptions(rawPrompt: string): DirectorOptions {
     let qaDrill = false;
 
     const flagRegex =
-        /--(mode|low-budget|with-video|dry-run|plan-only|aspect|voice|shots|image-model|video-model|tts-model|music|qa-drill)(?:=(\S+))?/gi;
+        /--(mode|image-only|low-budget|with-video|dry-run|plan-only|aspect|voice|shots|image-model|video-model|tts-model|music|qa-drill)(?:=(\S+))?/gi;
     text = text.replace(flagRegex, (_m, keyRaw: string, valRaw?: string) => {
         const key = keyRaw.toLowerCase();
         const val = (valRaw ?? "").trim();
+        if (key === "image-only") mode = "image-only";
         if (key === "low-budget") mode = "low-budget";
         if (key === "with-video") mode = "video";
         if (key === "dry-run" || key === "plan-only") dryRun = true;
@@ -240,6 +296,7 @@ function parseOptions(rawPrompt: string): DirectorOptions {
             const m = val.toLowerCase();
             if (m === "video") mode = "video";
             else if (m === "hybrid") mode = "hybrid";
+            else if (m === "image-only" || m === "images-only" || m === "image") mode = "image-only";
             else if (m === "low-budget" || m === "budget" || m === "script") mode = "low-budget";
         }
         if (key === "music") includeMusic = true;
@@ -264,13 +321,19 @@ function parseOptions(rawPrompt: string): DirectorOptions {
         return "";
     });
 
+    const forbidVideo =
+        /\b(image[- ]?only|only[- ]?images?|no video model|not (make|use).{0,20}video|without video model|low[- ]?budget|cheap|animate images|script animation)\b/i.test(
+            text,
+        );
     if (/\b(dry[- ]?run|plan[- ]?only|estimate only)\b/i.test(text)) dryRun = true;
-    if (/\b(low[- ]?budget|cheap|animate images|no ai video|script animation)\b/i.test(text)) {
-        mode = "low-budget";
+    if (forbidVideo) {
+        mode = "image-only";
     } else if (/\b(ai video clips?|generated video clips?|use video clips?|wan ?2\.2|minimax[- ]?h3|h3 video)\b/i.test(text)) {
         mode = "video";
     }
-    if (/\b(with music|background music|music bed|soundtrack)\b/i.test(text)) includeMusic = true;
+    if (/\b(with music|background music|music bed|soundtrack)\b/i.test(text) && !forbidVideo) {
+        includeMusic = true;
+    }
     if (/\b(9:16|vertical|shorts|reels|tiktok)\b/i.test(text)) aspect = "9:16";
     else if (/\b(1:1|square)\b/i.test(text)) aspect = "1:1";
 
@@ -381,7 +444,7 @@ async function planProduction(
     const engineGuidance =
         opts.mode === "video"
             ? `Use "ai_video" for 1-2 hero motion shots (videoTier "hero" for shot 1, "fast" for shot 2), "visuals_chart" or "visuals_diagram" for 1 explainer shot, and "ai_image" for the rest.`
-            : `LOW-BUDGET SCRIPT-ANIMATION MODE: NEVER use "ai_video". Blend "ai_image" (openmoss/moss-image animated with varied camera scripts: dolly_push, zoom_in, zoom_out, pan_left, pan_right, tilt_up, tilt_down) with 1-2 code-rendered shots ("visuals_chart", "visuals_diagram", or "visuals_table").`;
+            : `IMAGE-ONLY BUDGET MODE: STRICTLY NEVER use "ai_video". Blend "ai_image" (openmoss/moss-image animated with varied camera scripts: dolly_push, zoom_in, zoom_out, pan_left, pan_right, tilt_up, tilt_down) with 1-2 code-rendered shots ("visuals_chart", "visuals_diagram", or "visuals_table").`;
 
     const systemPrompt = `You are Polli-Video-Director (Screenwriter + Cinematographer + Motion Designer). Return ONLY valid JSON:
 {
@@ -395,7 +458,7 @@ async function planProduction(
     "engine": "ai_image | visuals_chart | visuals_diagram | visuals_table | ai_video",
     "videoTier": "hero | fast",
     "title": "2-5 word shot label",
-    "narration": "12-22 words (~4-6.5s spoken)",
+    "narration": "10-18 words (~3.5-5.5s spoken)",
     "caption": "Concise subtitle matching narration",
     "visualPrompt": "Rich visual prompt (omit for visuals_*)",
     "chartSpec": { "Vega-Lite v6 spec with inline data.values" },
@@ -574,7 +637,6 @@ async function generateShotNarration(
         costs.push({ stage: `Shot ${shot.id}`, resource: `pollinations:${opts.ttsModel}`, tier: "quest", estimatedUsd: 0.0004, note: `TTS (${plan.voice})` });
         return extractMcpUrl(res);
     } catch {
-        // Automatic resilient fallback to openai/tts-1 if MAI voice fails
         const res = await mcp(
             "pollinations",
             "generateAudio",
@@ -623,19 +685,19 @@ function buildMotionExpr(motion: MotionStyle, frames: number): { z: string; x: s
     const cy = "ih/2-(ih/zoom/2)";
     switch (motion) {
         case "dolly_push":
-            return { z: `1.0+0.14*${p}`, x: cx, y: cy };
+            return { z: `1.0+0.12*${p}`, x: cx, y: cy };
         case "zoom_in":
-            return { z: `1.0+0.10*${p}`, x: cx, y: cy };
+            return { z: `1.0+0.09*${p}`, x: cx, y: cy };
         case "zoom_out":
-            return { z: `1.12-0.12*${p}`, x: cx, y: cy };
+            return { z: `1.10-0.10*${p}`, x: cx, y: cy };
         case "pan_left":
-            return { z: "1.10", x: `(iw-iw/zoom)*(1-${p})`, y: cy };
+            return { z: "1.08", x: `(iw-iw/zoom)*(1-${p})`, y: cy };
         case "pan_right":
-            return { z: "1.10", x: `(iw-iw/zoom)*${p}`, y: cy };
+            return { z: "1.08", x: `(iw-iw/zoom)*${p}`, y: cy };
         case "tilt_up":
-            return { z: "1.10", x: cx, y: `(ih-ih/zoom)*(1-${p})` };
+            return { z: "1.08", x: cx, y: `(ih-ih/zoom)*(1-${p})` };
         case "tilt_down":
-            return { z: "1.10", x: cx, y: `(ih-ih/zoom)*${p}` };
+            return { z: "1.08", x: cx, y: `(ih-ih/zoom)*${p}` };
         default:
             return { z: "1.0", x: cx, y: cy };
     }
@@ -648,8 +710,11 @@ function buildFiltergraphCode(
     transitionDuration: number,
 ): { filtergraph: string; srt: string; totalDurationSec: number; shotMidpointsSec: number[] } {
     const { w, h } = ASPECT_DIMS[plan.aspect];
+    // 1.15x supersample (1472x828 for 720p) gives crisp zoom/pan headroom while rendering ~4x faster than 2x (2560x1440)
+    const sw = Math.round((w * 1.15) / 2) * 2;
+    const sh = Math.round((h * 1.15) / 2) * 2;
     const lines: string[] = [];
-    const shotDurs = assets.map((a) => Math.max(3.2, Number((a.audioDurationSec + 0.7).toFixed(2))));
+    const shotDurs = assets.map((a) => Math.max(3.0, Number((a.audioDurationSec + 0.6).toFixed(2))));
 
     let elapsed = shotDurs[0];
     const shotStarts = [0];
@@ -688,7 +753,7 @@ function buildFiltergraphCode(
         } else {
             const { z, x, y } = buildMotionExpr(asset.shot.motion, frames);
             lines.push(
-                `[${vIdx}:v]scale=${w * 2}:${h * 2}:force_original_aspect_ratio=increase,crop=${w * 2}:${h * 2},zoompan=z='${z}':x='${x}':y='${y}':d=${frames}:s=${w}x${h}:fps=${FPS},unsharp=3:3:0.3,vignette=PI/7,trim=duration=${dur.toFixed(2)},setpts=PTS-STARTPTS${eq},format=yuv420p[v${i}]`,
+                `[${vIdx}:v]scale=${sw}:${sh}:force_original_aspect_ratio=increase,crop=${sw}:${sh},zoompan=z='${z}':x='${x}':y='${y}':d=${frames}:s=${w}x${h}:fps=${FPS},trim=duration=${dur.toFixed(2)},setpts=PTS-STARTPTS${eq},format=yuv420p[v${i}]`,
             );
         }
 
@@ -705,21 +770,22 @@ function buildFiltergraphCode(
     }
     if (assets.length === 1) lines.push(`[v0]copy[vchain]`);
 
-    // Font-free animated timeline progress bar (works even on fontless Alpine ffmpeg MCP)
+    // Font-free animated timeline progress bar (works on fontless Alpine ffmpeg MCP)
     lines.push(`color=c=#38bdf8:s=${w}x4:r=${FPS}:d=${totalDur.toFixed(2)}[pbar]`);
     lines.push(`[vchain][pbar]overlay=x='-W+(W*t/${totalDur.toFixed(2)})':y=H-4:shortest=1,format=yuv420p[vout]`);
 
+    // Resample back to 44100 Hz AFTER loudnorm (loudnorm internally upsamples to 96kHz)
     if (assets.length === 1) {
-        lines.push(`[a0]apad=whole_dur=${totalDur.toFixed(2)},atrim=0:${totalDur.toFixed(2)},loudnorm=I=-16:TP=-1.5:LRA=11[narration]`);
+        lines.push(`[a0]apad=whole_dur=${totalDur.toFixed(2)},atrim=0:${totalDur.toFixed(2)},loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100[narration]`);
     } else {
         const aInputs = assets.map((_, i) => `[a${i}]`).join("");
-        lines.push(`${aInputs}amix=inputs=${assets.length}:duration=longest:normalize=0,apad=whole_dur=${totalDur.toFixed(2)},atrim=0:${totalDur.toFixed(2)},loudnorm=I=-16:TP=-1.5:LRA=11[narration]`);
+        lines.push(`${aInputs}amix=inputs=${assets.length}:duration=longest:normalize=0,apad=whole_dur=${totalDur.toFixed(2)},atrim=0:${totalDur.toFixed(2)},loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100[narration]`);
     }
 
     if (musicInputIndex !== null) {
         const fadeOutStart = Math.max(0.5, Number((totalDur - 1.5).toFixed(2)));
         lines.push(`[${musicInputIndex}:a]aresample=44100,aformat=channel_layouts=stereo,aloop=loop=-1:size=2e+09,atrim=0:${totalDur.toFixed(2)},volume=0.14,afade=t=in:st=0:d=1.0,afade=t=out:st=${fadeOutStart}:d=1.5[bgm]`);
-        lines.push(`[narration][bgm]amix=inputs=2:duration=first:dropout_transition=2[aout]`);
+        lines.push(`[narration][bgm]amix=inputs=2:duration=first:dropout_transition=2,aresample=44100[aout]`);
     } else {
         lines.push(`[narration]acopy[aout]`);
     }
@@ -817,7 +883,8 @@ async function renderCut(
         args.push("-filter_complex", compactFilter);
     }
 
-    args.push("-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart");
+    // ultrafast + crf 23 keeps hosted Alpine CPU encodes fast and comfortably under the 110s timeout
+    args.push("-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart");
     const res = await mcp("ffmpeg", "runFfmpeg", { sources, args, outputExtension: "mp4" }, signal);
     costs.push({ stage: label, resource: "ffmpeg:runFfmpeg", tier: "quest", estimatedUsd: 0.00025, note: `${label} MP4 (${usedFilterScript ? "filter_complex_script" : "inline"})` });
     return { videoUrl: extractMcpUrl(res), srtUrl, usedFilterScript };
@@ -895,17 +962,17 @@ Flag pass=false if any frame is dark/underexposed, blank, clipped, or mismatched
 
 function buildHelpMarkdown(): string {
     return [
-        "# Polli-Video-Director v2.1",
+        "# Polli-Video-Director v2.2",
         "",
-        "Turns any prompt into a finished, narrated, visually-verified MP4 using **GPT-6 Luna**, **MOSS Image**, **Microsoft MAI Voice 2.1 Flash**, `visuals` MCP charts/diagrams, and FFmpeg code compositing.",
+        "Turns any prompt into a finished, narrated, visually-verified MP4 using **GPT-6 Luna**, **MOSS Image**, **Microsoft MAI Voice 2.1 Flash**, `visuals` MCP charts/diagrams, and fast 24fps FFmpeg code compositing.",
         "",
         "### Modes",
-        "- **Low-Budget Mode (Default, Quest-Credit)**: `$0` video-model cost — animates `openmoss/moss-image` stills with 2× supersampled eased camera scripts (`dolly_push`, `pan_right`, `tilt_up`, `zoom_out`) + animated timeline bar (~$0.015–$0.025/video).",
-        "- **Dry-Run Planner (`--dry-run`)**: Plans shots, builds preview filtergraph, and shows exact estimated cost (~$0.0003) before rendering.",
-        "- **Cinematic AI Video Mode (`--mode=video` / `--with-video`, Paid Opt-In)**: Dual routing via `minimax/minimax-h3` (hero clip) + `alibaba/wan-2.2-fast` (fast clip).",
+        "- **Image-Only Budget Mode (Default — `--image-only` / `--low-budget`)**: **ZERO generative video models** (~$0.015/video on quest credit). Animates `openmoss/moss-image` stills with eased FFmpeg camera scripts + animated timeline bar.",
+        "- **Dry-Run Planner (`--dry-run`)**: Plans shots and shows exact estimated cost (~$0.0003) before rendering.",
+        "- **Cinematic AI Video Mode (`--mode=video` / `--with-video`, Paid Opt-In)**: Dual routing via `minimax/minimax-h3` (hero) + `alibaba/wan-2.2-fast` (fast).",
         "",
         "### Flags",
-        "`--mode=low-budget|hybrid|video` · `--dry-run` · `--aspect=16:9|9:16|1:1` · `--voice=harper|priya|dhruv|arjun|kavya|en-US-Harper` · `--shots=2..6` · `--video-model=auto|wan|h3` · `--music` · `--qa-drill`",
+        "`--mode=image-only|low-budget|hybrid|video` · `--image-only` · `--dry-run` · `--aspect=16:9|9:16|1:1` · `--voice=harper|priya|dhruv|arjun|kavya|en-US-Harper` · `--shots=2..6` · `--video-model=auto|wan|h3` · `--music` · `--qa-drill`",
     ].join("\n");
 }
 
@@ -933,16 +1000,30 @@ export default async function agent({ request, pollinations, mcp }: AgentContext
 
     const stream = Boolean(body.stream);
     const modelName = body.model || "NamanSoni78/Polli-Video-Director";
-    const userText = extractUserText(body.input);
+    const turns = extractConversationTurns(body.input);
 
     const runDirector = async (emitDelta: (chunk: string) => void) => {
         const usageTotals = { input: 0, output: 0 };
-        if (isHelpQuery(userText)) {
+
+        // Fast-path follow-up: user asks for the video/subtitle link from the previous turn ($0 cost!)
+        const linkReply = tryAnswerLinkFollowUp(turns.latestUser, turns.lastAssistant);
+        if (linkReply) {
+            emitDelta(linkReply);
+            return usageTotals;
+        }
+
+        // If user says "go" / "render it" after a dry-run, reuse the prior user prompt without --dry-run
+        let effectivePrompt = turns.latestUser;
+        if (/^(go|run|render|render it|proceed|do it|yes)\.?$/i.test(effectivePrompt) && turns.previousUser) {
+            effectivePrompt = turns.previousUser.replace(/--(dry-run|plan-only)\b/gi, "").trim();
+        }
+
+        if (isHelpQuery(effectivePrompt)) {
             emitDelta(buildHelpMarkdown());
             return usageTotals;
         }
 
-        const opts = parseOptions(userText);
+        const opts = parseOptions(effectivePrompt);
         const costs: CostEntry[] = [];
         const logs: string[] = [];
         const log = (msg: string) => logs.push(`[${new Date().toISOString().slice(11, 19)}] ${msg}`);
@@ -950,9 +1031,9 @@ export default async function agent({ request, pollinations, mcp }: AgentContext
         const modeLabel =
             opts.mode === "video"
                 ? `AI Video (${opts.videoModel === "auto" ? "minimax-h3 + wan-2.2-fast" : opts.videoModel})`
-                : opts.mode === "low-budget"
-                  ? "Low-Budget Script-Animated Cinema (MOSS Image + Eased Camera Scripts)"
-                  : "Quest-Credit Hybrid";
+                : opts.mode === "image-only" || opts.mode === "low-budget"
+                  ? "Image-Only Budget Mode (Zero Video Models — MOSS Image + Eased 24fps Camera Scripts)"
+                  : "Quest-Credit Hybrid (Zero Video Models)";
 
         emitDelta(
             `## Polli-Video-Director — ${opts.dryRun ? "Dry-Run Blueprint" : "Production Run"}\n\n**Prompt:** ${opts.cleanPrompt}\n**Mode:** ${modeLabel} · **Aspect:** ${opts.aspect} · **Voice:** \`${opts.voice}\` (${opts.ttsModel})${opts.includeMusic ? " · **Music:** enabled (paid)" : ""}\n\n`,
@@ -967,7 +1048,6 @@ export default async function agent({ request, pollinations, mcp }: AgentContext
             `### 1. Shot Plan: *${plan.title}*\n${plan.shots.map((s) => `- **Shot ${s.id}** (\`${s.engine}\`, \`${s.motion}\` → \`${s.transition}\`): ${s.title}`).join("\n")}\n\n`,
         );
 
-        // Optional --dry-run preview (stops before spending on media generation)
         if (opts.dryRun) {
             const estQuest = 0.0003 + plan.shots.length * 0.0004 + plan.shots.filter((s) => s.engine === "ai_image").length * 0.004 + 0.002;
             const estPaid =
@@ -983,7 +1063,7 @@ export default async function agent({ request, pollinations, mcp }: AgentContext
                     `| Paid Credit | $${estPaid.toFixed(4)} | $0.0000 |`,
                     `| **Total** | **$${(estQuest + estPaid).toFixed(4)}** | **$0.0003** |`,
                     "",
-                    `Re-run without \`--dry-run\` to render the full MP4 + \`.srt\` captions.`,
+                    `Reply **"go"** (or re-run without \`--dry-run\`) to render the full MP4 + \`.srt\` captions.`,
                 ].join("\n"),
             );
             return usageTotals;
@@ -1020,11 +1100,11 @@ export default async function agent({ request, pollinations, mcp }: AgentContext
         const [assets, musicUrl] = await Promise.all([shotAssetsPromise, musicPromise]);
         log(`Generated ${assets.length} visuals (${assets.map((a) => a.modelUsed).join(", ")}) + ${assets.length} narration tracks.`);
 
-        // STAGE 3: Code Compositor (Cut v1)
+        // STAGE 3: Fast 24fps Code Compositor (Cut v1)
         let transitionDuration = 0.45;
         const musicInputIndex = musicUrl ? assets.length * 2 : null;
         let comp = buildFiltergraphCode(assets, plan, musicInputIndex, transitionDuration);
-        log(`Stage 3: Compositing Cut v1 (${comp.totalDurationSec}s, ${comp.filtergraph.length} chars, adelay frame-locked)...`);
+        log(`Stage 3: Compositing Cut v1 (${comp.totalDurationSec}s @ ${FPS}fps, ${comp.filtergraph.length} chars, adelay frame-locked)...`);
         const cut = await renderCut(mcp, assets, musicUrl, comp.filtergraph, comp.srt, costs, "Cut v1", request.signal);
         const cut1Probe = await probeDurationSec(mcp, cut.videoUrl, costs, "cut-v1.mp4", request.signal);
         log(`Cut v1 rendered: ${cut.videoUrl} (${cut1Probe.durationSec.toFixed(2)}s).`);
@@ -1085,13 +1165,20 @@ export default async function agent({ request, pollinations, mcp }: AgentContext
             }
         }
 
-        // STAGE 5: Final Delivery Report + Itemized Cost Ledger
+        // STAGE 5: Final Delivery Report + Direct URLs + Download Tip + Cost Ledger
         const questTotal = costs.filter((c) => c.tier === "quest").reduce((s, c) => s + c.estimatedUsd, 0);
         const paidTotal = costs.filter((c) => c.tier === "paid").reduce((s, c) => s + c.estimatedUsd, 0);
 
         const report = [
-            `### 2. Final Video`,
-            `[Watch Final Video (${comp.totalDurationSec}s, ${plan.aspect})](${finalVideoUrl})${finalSrtUrl ? ` · [Download Subtitles (.srt)](${finalSrtUrl})` : ""}`,
+            `### 2. Final Video (${comp.totalDurationSec}s, ${plan.aspect}, ${FPS}fps H.264 MP4)`,
+            `- **Direct MP4 URL:** ${finalVideoUrl}`,
+            finalSrtUrl ? `- **Subtitles (.srt):** ${finalSrtUrl}` : "",
+            `- **Contact Sheet:** ${contactSheetUrl}`,
+            "",
+            `> **Browser tip:** \`media.pollinations.ai\` serves \`video/mp4\` with a \`Content-Security-Policy: sandbox\` header that can block Chrome's inline player in a raw tab. Save/play locally with:`,
+            "```bash",
+            `curl -L -o final.mp4 "${finalVideoUrl}"`,
+            "```",
             "",
             `![Visual QA Contact Sheet](${contactSheetUrl})`,
             "",
@@ -1117,7 +1204,9 @@ export default async function agent({ request, pollinations, mcp }: AgentContext
             `| **Subtotal (Quest)** | — | quest | **$${questTotal.toFixed(4)}** |`,
             `| **Subtotal (Paid)** | — | paid | **$${paidTotal.toFixed(4)}** |`,
             `| **Total** | — | — | **$${(questTotal + paidTotal).toFixed(4)}** |`,
-        ].join("\n");
+        ]
+            .filter((line) => line !== undefined)
+            .join("\n");
 
         emitDelta(report);
         return usageTotals;

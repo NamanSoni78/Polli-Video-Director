@@ -14,3 +14,13 @@
 - **Low-Budget Script-Animation Mode (Default)**: Added supersampled 2× cosine-eased FFmpeg camera scripts (`dolly_push`, `zoom_in`, `zoom_out`, `pan_left`, `pan_right`, `tilt_up`, `tilt_down`) so stills animate smoothly at `$0` video-model cost.
 - **Bug Fixes**: Fixed `xfade` audio drift via `adelay` + `amix`, added Pass-2 Vision QA verification on Cut v2, added `.srt` sidecar publishing in `agent.ts`, fixed `visuals` fallback `fitMode`, wrapped non-streaming errors cleanly, fixed `--with-video` CLI parsing, upgraded SVG frames to studio glass/grid aesthetic, and replaced raw offline sine audio with warm low-passed chord pads.
 - **Verification**: All **6/6 tests** pass (`npm test`), `agent.ts` is `63,690` bytes (`< 65,536`), and both regenerated demos (`27.53s` DNS + `28.47s` Mars) passed visual inspection with zero text overlap and verified QA self-healing (`YAVG 1.1 -> 47.9`).
+
+## 2026-12-14 — v2.2 Live Production Hardening (Post-Live-Run Audit)
+- Inspected live hosted runs (`aa4475c3-...` & `c2ff550d-...`) via `curl -sSI` + `ffprobe` + contact-sheet vision check.
+- Fixed 5 live production issues:
+  1. **Fast 24fps FFmpeg Compositor**: `1472x828` supersample + `-preset ultrafast -crf 23` (eliminates `FFmpeg deadline exceeded` 110s timeout).
+  2. **Multi-Turn Chat Awareness**: `"give me video link"` returns prior URLs at `$0`; `"go"` after `--dry-run` renders only the prior user prompt.
+  3. **44.1 kHz Audio Lock**: Added `,aresample=44100` after `loudnorm` in both `agent.ts` and `director.mjs`.
+  4. **Explicit Image-Only Budget Mode**: `--image-only` / `--mode=image-only` default guaranteeing zero generative video model calls.
+  5. **Direct MP4 Download Tip + `PROBLEMS_REPORT.md` #9**: Documented `media.pollinations.ai` `CSP: default-src 'none'; sandbox` header blocking Chrome's inline player and added `curl -L -o final.mp4` output.
+- **Verification**: All **10/10 unit tests** pass (`npm test`), `agent.ts` is `57,997` bytes (`< 65,536`).

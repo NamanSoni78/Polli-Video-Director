@@ -82,8 +82,9 @@ function parseArgs(argv) {
         } else if (a === "--out" && args[i + 1]) {
             opts.outDir = args[++i];
         } else if (a === "--mode" && args[i + 1]) {
-            opts.mode = args[++i].toLowerCase();
-        } else if (a === "--low-budget") {
+            const m = args[++i].toLowerCase();
+            opts.mode = m === "image-only" ? "low-budget" : m;
+        } else if (a === "--low-budget" || a === "--image-only") {
             opts.mode = "low-budget";
         } else if (a === "--with-video") {
             opts.mode = "video";
@@ -499,12 +500,12 @@ function buildFiltergraphAndSrt(assets, dims, opts) {
 
     if (assets.length === 1) {
         lines.push(
-            `[a0]apad=whole_dur=${totalDur.toFixed(2)},atrim=0:${totalDur.toFixed(2)},loudnorm=I=-16:TP=-1.5:LRA=11[narration]`,
+            `[a0]apad=whole_dur=${totalDur.toFixed(2)},atrim=0:${totalDur.toFixed(2)},loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100[narration]`,
         );
     } else {
         const aIn = assets.map((_, i) => `[a${i}]`).join("");
         lines.push(
-            `${aIn}amix=inputs=${assets.length}:duration=longest:normalize=0,apad=whole_dur=${totalDur.toFixed(2)},atrim=0:${totalDur.toFixed(2)},loudnorm=I=-16:TP=-1.5:LRA=11[narration]`,
+            `${aIn}amix=inputs=${assets.length}:duration=longest:normalize=0,apad=whole_dur=${totalDur.toFixed(2)},atrim=0:${totalDur.toFixed(2)},loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100[narration]`,
         );
     }
 
@@ -601,7 +602,7 @@ async function main() {
     const opts = parseArgs(process.argv);
     if (!opts.storyboard) {
         console.error(
-            "Usage: node director.mjs <storyboard.json> [--out ./dir] [--mode low-budget|hybrid|video] [--low-budget] [--with-video] [--video-model auto|wan|h3] [--music] [--offline] [--qa-drill]",
+            "Usage: node director.mjs <storyboard.json> [--out ./dir] [--mode image-only|low-budget|hybrid|video] [--image-only] [--low-budget] [--with-video] [--video-model auto|wan|h3] [--music] [--offline] [--qa-drill]",
         );
         process.exit(1);
     }

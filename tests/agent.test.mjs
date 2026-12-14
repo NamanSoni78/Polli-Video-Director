@@ -281,7 +281,7 @@ test("returns help markdown cleanly for greeting queries without spending tools"
     assert.equal(json.status, "completed");
     assert.match(json.output[0].content[0].text, /GPT-6 Luna/);
     assert.match(json.output[0].content[0].text, /MOSS Image/);
-    assert.match(json.output[0].content[0].text, /Low-Budget Mode/);
+    assert.match(json.output[0].content[0].text, /Image-Only Budget Mode/);
     assert.equal(rt.mcpCalls.length, 0);
 });
 
@@ -434,4 +434,95 @@ test("dry-run mode plans shots and estimates cost without spending media MCPs", 
     assert.equal(rt.mcpCalls.length, 0, "Dry-run must make zero media MCP calls");
     assert.match(text, /Dry-Run Cost Estimate/);
     assert.match(text, /\$0\.0003/);
+});
+
+test("multi-turn 'give me video link' returns prior video URL at $0 without re-rendering", async () => {
+    const { agent } = await loadAgent();
+    const rt = createMockRuntime();
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+                input: [
+                    { role: "user", content: "Make a SaaS launch video for PulseFlow AI --image-only" },
+                    {
+                        role: "assistant",
+                        content:
+                            "### 2. Final Video\n[Watch Final Video (18.2s)](https://media.pollinations.ai/aa4475c3-4c8e-43c7-b2be-2c2384c5f1b1)\n[Download Subtitles (.srt)](https://media.pollinations.ai/sub-1234-5678-90ab-cdef12345678)",
+                    },
+                    { role: "user", content: "give me video link" },
+                ],
+                stream: false,
+            }),
+        }),
+        pollinations: rt.pollinations,
+        mcp: rt.mcp,
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    const text = json.output[0].content[0].text;
+    assert.equal(rt.mcpCalls.length, 0, "Link follow-up must spend 0 MCP calls");
+    assert.equal(rt.chatCalls.length, 0, "Link follow-up must spend 0 LLM calls");
+    assert.match(text, /https:\/\/media\.pollinations\.ai\/aa4475c3-4c8e-43c7-b2be-2c2384c5f1b1/);
+    assert.match(text, /curl -L -o/);
+});
+
+test("multi-turn 'go' after --dry-run renders the previous user prompt cleanly without re-sending assistant transcript", async () => {
+    const { agent } = await loadAgent();
+    const rt = createMockRuntime();
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+                input: [
+                    { role: "user", content: "Explain DNS in 15 seconds --dry-run --image-only" },
+                    { role: "assistant", content: "# Polli-Video-Director — Dry-Run Cost Estimate\n..." },
+                    { role: "user", content: "go" },
+                ],
+                stream: false,
+            }),
+        }),
+        pollinations: rt.pollinations,
+        mcp: rt.mcp,
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    const text = json.output[0].content[0].text;
+    assert.equal(rt.mcpCalls.filter((c) => c.tool === "generateVideo").length, 0);
+    assert.ok(rt.mcpCalls.filter((c) => c.tool === "runFfmpeg" && c.args.outputExtension === "mp4").length >= 1);
+    // Verify the planner received the original user prompt without --dry-run or assistant prose
+    const plannerPrompt = String(rt.chatCalls[0].body.messages[1].content);
+    assert.match(plannerPrompt, /Explain DNS in 15 seconds/);
+    assert.doesNotMatch(plannerPrompt, /Dry-Run Cost Estimate/);
+    assert.match(text, /Image-Only Budget Mode/);
+});
+
+test("v2.2 FFmpeg filtergraph uses 24fps, ultrafast preset, and 44100 Hz resample after loudnorm", async () => {
+    const { agent } = await loadAgent();
+    const rt = createMockRuntime();
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+                input: "Fast SaaS motion graphics promo --image-only",
+                stream: false,
+            }),
+        }),
+        pollinations: rt.pollinations,
+        mcp: rt.mcp,
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    const text = json.output[0].content[0].text;
+    const mp4Render = rt.mcpCalls.find(
+        (c) => c.tool === "runFfmpeg" && c.args.outputExtension === "mp4",
+    );
+    assert.ok(mp4Render, "Expected MP4 render call");
+    assert.ok(mp4Render.args.args.includes("ultrafast"), "Expected -preset ultrafast");
+    assert.match(text, /fps=24/);
+    assert.match(text, /loudnorm=I=-16:TP=-1\.5:LRA=11,aresample=44100/);
+    assert.match(text, /curl -L -o/);
 });

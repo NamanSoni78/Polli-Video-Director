@@ -32,3 +32,19 @@ Every bug caught and resolved during R&D, code audit, local rendering, visual in
 - Widened chart label track (`pad + 345`) and minimum bar width (`124px`) after visual contact-sheet inspection caught text overlap.
 - Added `globalThis.crypto ??= webcrypto` in `tests/agent.test.mjs` for Node 18 compatibility.
 - Converted `director-log.json` output paths to portable repository-relative paths.
+
+## 8. Live Production `FFmpeg deadline exceeded` on Hosted Container (`agent.ts` v2.2)
+- **Symptom**: On live Pollinations runs, `2560x1440` `zoompan` + `unsharp` + `vignette` at `30fps` took `112s` (hitting `FFMPEG_MAX_RUN_MS = 110_000`) and timed out on Cut v1.
+- **Fix**: Optimized hosted compositor to `24fps`, `1.15x` supersample (`1472x828`), removed CPU-heavy `unsharp`/`vignette` filters, and switched to `-preset ultrafast -crf 23` (~4–5× faster, ~20s render wall time).
+
+## 9. Multi-Turn Follow-Up Prompt Pollution (`agent.ts` v2.2)
+- **Symptom**: In multi-turn chat, sending `"give me video link"` or `"go"` concatenated the entire previous assistant transcript into the user prompt and re-ran the full video pipeline.
+- **Fix**: Replaced flat text concatenation with `extractConversationTurns()` + `tryAnswerLinkFollowUp()`. Asking for the video link returns previously rendered URLs immediately at `$0` (0 LLM/MCP calls), and replying `"go"` after `--dry-run` cleanly renders the previous user prompt without assistant prose.
+
+## 10. `loudnorm` 96 kHz Audio Upsampling (`agent.ts` & `director.mjs` v2.2)
+- **Symptom**: Live `ffprobe` showed `aac, 96000 Hz, stereo` because FFmpeg's `loudnorm` filter internally upsamples to 192/96 kHz unless resampled afterward.
+- **Fix**: Appended `,aresample=44100` immediately after `loudnorm=I=-16:TP=-1.5:LRA=11` in both `agent.ts` and `director.mjs`.
+
+## 11. `media.pollinations.ai` Browser Playback Confusion & Explicit `--image-only` Mode (`agent.ts` & `director.mjs` v2.2)
+- **Symptom**: Direct Chrome tabs on `media.pollinations.ai/<uuid>` failed to play valid MP4s due to `CSP: default-src 'none'; sandbox`; users also wanted an explicit `--image-only` flag forbidding generative video models.
+- **Fix**: Added first-class `--image-only` / `--mode=image-only` (default), printed raw direct URLs + `curl -L -o final.mp4` download commands, and documented the platform CSP issue in `PROBLEMS_REPORT.md` (#9).
