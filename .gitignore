@@ -1,0 +1,6 @@
+node_modules/
+build/
+.env
+*.log
+examples/*/output/assets/
+examples/*/output/cut-v1.mp4

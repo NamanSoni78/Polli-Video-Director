@@ -1,0 +1,21 @@
+{
+  "name": "polli-video-director",
+  "version": "1.0.0",
+  "description": "Programmatic Video Director — hosted Pollinations code agent + open-source skill bundle (polli, hyperframes, ffmpeg-skill, manim-composer) with code compositing and Vision QA self-healing.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/NamanSoni78/Polli-Video-Director.git"
+  },
+  "scripts": {
+    "test": "node --test tests/agent.test.mjs",
+    "demo:dns:offline": "node skills/polli-video-director/scripts/director.mjs examples/prompt-1-dns-explainer/storyboard.json --offline --qa-drill --out examples/prompt-1-dns-explainer/output",
+    "demo:mars:offline": "node skills/polli-video-director/scripts/director.mjs examples/prompt-2-mars-hydroponics/storyboard.json --offline --out examples/prompt-2-mars-hydroponics/output",
+    "demo:dns:live": "node skills/polli-video-director/scripts/director.mjs examples/prompt-1-dns-explainer/storyboard.json --out examples/prompt-1-dns-explainer/live-output",
+    "demo:mars:paid": "node skills/polli-video-director/scripts/director.mjs examples/prompt-2-mars-hydroponics/storyboard.json --mode video --music --out examples/prompt-2-mars-hydroponics/paid-output"
+  },
+  "devDependencies": {
+    "sucrase": "^3.35.1"
+  }
+}

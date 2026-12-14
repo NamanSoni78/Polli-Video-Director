@@ -1,0 +1,67 @@
+{
+  "title": "How DNS Resolves a Domain in 40 Milliseconds",
+  "finalVideo": "examples/prompt-1-dns-explainer/output/final.mp4",
+  "subtitles": "examples/prompt-1-dns-explainer/output/subtitles.srt",
+  "compositorScript": "examples/prompt-1-dns-explainer/output/compositor-final.ffmpeg",
+  "contactSheetV1": "examples/prompt-1-dns-explainer/output/qa-contact-sheet-v1.png",
+  "healed": true,
+  "defectsFound": [
+    {
+      "shotIndex": 0,
+      "metric": "YAVG=1.2 (< 26.0 threshold)",
+      "issue": "Shot 1 is severely underexposed / near-black at midpoint 2.77s",
+      "fix": "Reset negative exposure bias and apply eq=brightness=0.05:contrast=1.06"
+    }
+  ],
+  "visionNote": "Offline deterministic telemetry + contact sheet inspection.",
+  "costs": [
+    {
+      "stage": "Shot 1",
+      "resource": "local:svg-hyperframes-compositor",
+      "tier": "quest",
+      "estimatedUsd": 0
+    },
+    {
+      "stage": "Shot 2",
+      "resource": "local:svg-hyperframes-compositor",
+      "tier": "quest",
+      "estimatedUsd": 0
+    },
+    {
+      "stage": "Shot 3",
+      "resource": "local:svg-hyperframes-compositor",
+      "tier": "quest",
+      "estimatedUsd": 0
+    },
+    {
+      "stage": "Shot 4",
+      "resource": "local:svg-hyperframes-compositor",
+      "tier": "quest",
+      "estimatedUsd": 0
+    }
+  ],
+  "totals": {
+    "questUsd": 0,
+    "paidUsd": 0,
+    "totalUsd": 0
+  },
+  "logs": [
+    "[2026-12-14T11:44:44.080Z] Starting Polli-Video-Director for \"How DNS Resolves a Domain in 40 Milliseconds\" (4 shots, 16:9, mode=offline-code-compositor)",
+    "[2026-12-14T11:44:44.082Z] [QA-Drill] Injected intentional underexposure on Shot 1 (brightness=-0.55, contrast=0.65) to verify Visual QA self-healing.",
+    "[2026-12-14T11:44:44.457Z] Rendered SVG/HTML code visual for Shot 1 (1280x720).",
+    "[2026-12-14T11:44:45.006Z] Rendered SVG/HTML code visual for Shot 2 (1280x720).",
+    "[2026-12-14T11:44:45.544Z] Rendered SVG/HTML code visual for Shot 3 (1280x720).",
+    "[2026-12-14T11:44:46.121Z] Rendered SVG/HTML code visual for Shot 4 (1280x720).",
+    "[2026-12-14T11:44:46.296Z] Rendering Cut v1 via FFmpeg filter_complex_script...",
+    "[2026-12-14T11:44:52.124Z] Cut v1 rendered: 1280x720, 20.47s (expected 20.47s).",
+    "[2026-12-14T11:44:52.686Z] Extracted QA contact sheet: examples/prompt-1-dns-explainer/output/qa-contact-sheet-v1.png",
+    "[2026-12-14T11:44:52.866Z] QA Telemetry Shot 1 @ 2.77s: YAVG luminance = 1.2",
+    "[2026-12-14T11:44:53.150Z] QA Telemetry Shot 2 @ 8.04s: YAVG luminance = 39.8",
+    "[2026-12-14T11:44:53.364Z] QA Telemetry Shot 3 @ 13.16s: YAVG luminance = 47.1",
+    "[2026-12-14T11:44:53.503Z] QA Telemetry Shot 4 @ 17.92s: YAVG luminance = 41.1",
+    "[2026-12-14T11:44:53.503Z] DEFECT FOUND -> Shot 1 is severely underexposed / near-black at midpoint 2.77s [YAVG=1.2 (< 26.0 threshold)]",
+    "[2026-12-14T11:44:53.504Z] APPLYING FIX -> Reset negative exposure bias and apply eq=brightness=0.05:contrast=1.06",
+    "[2026-12-14T11:44:59.730Z] POST-FIX VERIFICATION Shot 1: YAVG luminance restored to 47.7 (PASS).",
+    "[2026-12-14T11:44:59.731Z] Healed final video written to examples/prompt-1-dns-explainer/output/final.mp4 (20.47s)."
+  ]
+}

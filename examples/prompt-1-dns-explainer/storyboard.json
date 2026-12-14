@@ -1,0 +1,65 @@
+{
+  "title": "How DNS Resolves a Domain in 40 Milliseconds",
+  "styleBible": "clean futuristic network visualization, deep midnight navy background, luminous cyan fiber-optic light trails, crisp editorial documentary lighting",
+  "aspect": "16:9",
+  "voice": "nova",
+  "musicPrompt": "minimalist pulse electronic tech documentary underscore, crisp marimba synth, no vocals",
+  "shots": [
+    {
+      "id": 1,
+      "engine": "ai_image",
+      "title": "The Hidden Phonebook of the Internet",
+      "subtitle": "Every click triggers a global relay race before a single pixel loads.",
+      "highlights": ["Recursive Resolver", "Root Servers", "Sub-40ms Latency"],
+      "visualPrompt": "Glowing submarine fiber-optic cables converging into a crystalline server hall, cinematic wide shot",
+      "narration": "Every time you type a web address, your browser starts a global relay race before a single pixel can load.",
+      "caption": "Every web address triggers a global relay race.",
+      "motion": "zoom_in",
+      "transition": "fade",
+      "accent": "#38bdf8"
+    },
+    {
+      "id": 2,
+      "engine": "html_diagram",
+      "title": "Four Hops From Name to IP",
+      "nodes": [
+        { "title": "Browser Cache", "detail": "Checks local OS & browser memory (~1 ms)" },
+        { "title": "Recursive Resolver", "detail": "ISP or 1.1.1.1 coordinates lookup" },
+        { "title": "Root & TLD", "detail": "Points to .ai or .com nameserver" },
+        { "title": "Authoritative", "detail": "Returns final A / AAAA IP record" }
+      ],
+      "narration": "First your device checks its local cache. On a miss, a recursive resolver queries the root, the top-level domain, and finally the authoritative nameserver.",
+      "caption": "Cache → Recursive Resolver → Root & TLD → Authoritative IP.",
+      "motion": "static",
+      "transition": "wipeleft",
+      "accent": "#38bdf8"
+    },
+    {
+      "id": 3,
+      "engine": "html_chart",
+      "title": "Typical Lookup Latency Breakdown",
+      "bars": [
+        { "label": "Local OS Cache", "value": 1, "display": "1 ms" },
+        { "label": "Warm Resolver Cache", "value": 12, "display": "12 ms" },
+        { "label": "Cold Full Recursion", "value": 38, "display": "38 ms" }
+      ],
+      "narration": "With caching, most lookups finish in twelve milliseconds. Even a cold global traversal rarely takes more than forty milliseconds.",
+      "caption": "Cached lookups: ~12 ms. Full cold recursion: ~38 ms.",
+      "motion": "static",
+      "transition": "dissolve",
+      "accent": "#34d399"
+    },
+    {
+      "id": 4,
+      "engine": "html_motion",
+      "title": "One Tiny Packet, Billions of Connections",
+      "subtitle": "DNS caching and Anycast routing keep the modern web feeling instantaneous.",
+      "highlights": ["TTL Caching", "Anycast Edge", "Zero Manual IPs"],
+      "narration": "Once the IP address returns, it stays cached until its time-to-live expires, keeping the modern web feeling instant.",
+      "caption": "TTL caching keeps the web feeling instant.",
+      "motion": "zoom_out",
+      "transition": "fade",
+      "accent": "#818cf8"
+    }
+  ]
+}

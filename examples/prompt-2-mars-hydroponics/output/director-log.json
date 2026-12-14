@@ -1,0 +1,56 @@
+{
+  "title": "Inside a Mars Hydroponic Greenhouse in 2045",
+  "finalVideo": "examples/prompt-2-mars-hydroponics/output/final.mp4",
+  "subtitles": "examples/prompt-2-mars-hydroponics/output/subtitles.srt",
+  "compositorScript": "examples/prompt-2-mars-hydroponics/output/compositor-v1.ffmpeg",
+  "contactSheetV1": "examples/prompt-2-mars-hydroponics/output/qa-contact-sheet-v1.png",
+  "healed": false,
+  "defectsFound": [],
+  "visionNote": "Offline deterministic telemetry + contact sheet inspection.",
+  "costs": [
+    {
+      "stage": "Shot 1",
+      "resource": "local:svg-hyperframes-compositor",
+      "tier": "quest",
+      "estimatedUsd": 0
+    },
+    {
+      "stage": "Shot 2",
+      "resource": "local:svg-hyperframes-compositor",
+      "tier": "quest",
+      "estimatedUsd": 0
+    },
+    {
+      "stage": "Shot 3",
+      "resource": "local:svg-hyperframes-compositor",
+      "tier": "quest",
+      "estimatedUsd": 0
+    },
+    {
+      "stage": "Shot 4",
+      "resource": "local:svg-hyperframes-compositor",
+      "tier": "quest",
+      "estimatedUsd": 0
+    }
+  ],
+  "totals": {
+    "questUsd": 0,
+    "paidUsd": 0,
+    "totalUsd": 0
+  },
+  "logs": [
+    "[2026-12-14T11:45:00.335Z] Starting Polli-Video-Director for \"Inside a Mars Hydroponic Greenhouse in 2045\" (4 shots, 16:9, mode=offline-code-compositor)",
+    "[2026-12-14T11:45:00.713Z] Rendered SVG/HTML code visual for Shot 1 (1280x720).",
+    "[2026-12-14T11:45:01.269Z] Rendered SVG/HTML code visual for Shot 2 (1280x720).",
+    "[2026-12-14T11:45:01.797Z] Rendered SVG/HTML code visual for Shot 3 (1280x720).",
+    "[2026-12-14T11:45:02.328Z] Rendered SVG/HTML code visual for Shot 4 (1280x720).",
+    "[2026-12-14T11:45:02.508Z] Rendering Cut v1 via FFmpeg filter_complex_script...",
+    "[2026-12-14T11:45:08.241Z] Cut v1 rendered: 1280x720, 20.67s (expected 20.67s).",
+    "[2026-12-14T11:45:08.808Z] Extracted QA contact sheet: examples/prompt-2-mars-hydroponics/output/qa-contact-sheet-v1.png",
+    "[2026-12-14T11:45:08.987Z] QA Telemetry Shot 1 @ 2.39s: YAVG luminance = 39.5",
+    "[2026-12-14T11:45:09.276Z] QA Telemetry Shot 2 @ 7.28s: YAVG luminance = 40.5",
+    "[2026-12-14T11:45:09.488Z] QA Telemetry Shot 3 @ 12.63s: YAVG luminance = 46.0",
+    "[2026-12-14T11:45:09.625Z] QA Telemetry Shot 4 @ 17.88s: YAVG luminance = 39.5",
+    "[2026-12-14T11:45:09.627Z] Cut v1 passed all QA checks; promoted to examples/prompt-2-mars-hydroponics/output/final.mp4."
+  ]
+}

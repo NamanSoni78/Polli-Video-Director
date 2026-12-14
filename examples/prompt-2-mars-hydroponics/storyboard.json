@@ -1,0 +1,66 @@
+{
+  "title": "Inside a Mars Hydroponic Greenhouse in 2045",
+  "styleBible": "cinematic sci-fi documentary, warm amber LED grow-lights contrasting with dusty Martian red horizon outside pressurized glass dome, photorealistic 35mm lens",
+  "aspect": "16:9",
+  "voice": "fable",
+  "musicPrompt": "hopeful cinematic ambient sci-fi documentary soundtrack, gentle strings and analog synth pads, instrumental",
+  "shots": [
+    {
+      "id": 1,
+      "engine": "ai_video",
+      "title": "Dawn Over Arcadia Planitia",
+      "subtitle": "Pressurized domes turn frozen regolith into living vertical farms.",
+      "highlights": ["Arcadia Planitia", "Closed-Loop Water", "2045 Outpost"],
+      "visualPrompt": "Slow aerial camera glide over a pressurized glass geodesic greenhouse dome glowing warm purple and amber on the red dusty plains of Mars at sunrise",
+      "narration": "Two hundred million kilometers from Earth, pressurized glass domes turn Martian ice and sunlight into fresh food.",
+      "caption": "Pressurized domes turn Martian ice into fresh food.",
+      "motion": "zoom_in",
+      "transition": "fade",
+      "accent": "#f97316"
+    },
+    {
+      "id": 2,
+      "engine": "html_diagram",
+      "title": "Closed-Loop Martian Life Support",
+      "nodes": [
+        { "title": "Subsurface Ice", "detail": "Melted & filtered into mineral loop" },
+        { "title": "Aeroponic Mist", "detail": "95% less water than soil farming" },
+        { "title": "Tuned LEDs", "detail": "Red + blue spectra boost photosynthesis" },
+        { "title": "O2 Recycling", "detail": "Plants scrub crew CO2 into oxygen" }
+      ],
+      "narration": "Subsurface ice feeds an aeroponic mist loop using ninety-five percent less water than soil, while tuned LEDs turn crew carbon dioxide back into breathable oxygen.",
+      "caption": "Aeroponics uses 95% less water and recycles crew CO2 into O2.",
+      "motion": "static",
+      "transition": "slideright",
+      "accent": "#34d399"
+    },
+    {
+      "id": 3,
+      "engine": "html_chart",
+      "title": "Water Usage per Kilogram of Greens",
+      "bars": [
+        { "label": "Earth Open-Field Soil", "value": 250, "display": "250 L/kg" },
+        { "label": "Earth Greenhouse", "value": 40, "display": "40 L/kg" },
+        { "label": "Mars Aeroponic Loop", "value": 12, "display": "12 L/kg" }
+      ],
+      "narration": "Where Earth soil farming takes two hundred fifty liters of water per kilogram of greens, a Martian aeroponic loop needs just twelve.",
+      "caption": "Earth soil: 250 L/kg vs. Mars aeroponics: 12 L/kg.",
+      "motion": "static",
+      "transition": "dissolve",
+      "accent": "#f97316"
+    },
+    {
+      "id": 4,
+      "engine": "ai_image",
+      "title": "Harvesting Tomorrow",
+      "subtitle": "The first self-sustaining off-world ecosystem starts with a single leaf.",
+      "highlights": ["98% Water Recovery", "Zero Soil Needed", "Crew Nutrition"],
+      "visualPrompt": "Astronaut botanist in a clean white lab coat inspecting luminous green basil and cherry tomatoes inside a sleek Martian hydroponic dome with red Mars mountains visible outside",
+      "narration": "Before humanity ever builds cities on Mars, it has to master the quiet engineering of keeping a single leaf alive.",
+      "caption": "Off-world survival starts with keeping a single leaf alive.",
+      "motion": "zoom_out",
+      "transition": "fade",
+      "accent": "#38bdf8"
+    }
+  ]
+}
