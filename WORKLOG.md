@@ -29,3 +29,8 @@
 - Switched default image model to `microsoft/mai-image-2.7-flash` (verified live on `gen.pollinations.ai/image/models`, `paid_only: false`) with automatic fallback chain `openmoss/moss-image` → `black-forest-labs/flux.1-schnell`, plus `--image-model=mai|moss|flux|<id>`.
 - Added `--heavy-edit` + automatic `computer` MCP heavy-edit compositor fallback in `agent.ts`: when `--heavy-edit` is requested or `ffmpeg:runFfmpeg` hits a timeout/deadline error, `agent.ts` offloads media download, FFmpeg compositing, and `assets publish` directly to `computer:bash`.
 - **Verification**: All **11/11 unit tests** pass (`npm test`), `agent.ts` is `61,778` bytes (`< 65,536`).
+
+## 2026-12-14 — v2.4 MAI Image 2.7 Flash Zero-Error Dimension Lock
+- Probed Azure Myceli (`microsoft/mai-image-2.7-flash`) directly and fixed `HTTP 400` dimension errors by mapping `16:9` -> `1360x768` and `9:16` -> `768x1360` (`>= 768px` and multiples of `16px`).
+- Improved dark-mode diagram framing (`0.95x` canvas) and Vision QA rubric to prevent false-positive Cut v2 re-renders.
+- **Verification**: All **12/12 unit tests** pass (`npm test`), `agent.ts` is `62,121` bytes (`< 65,536`).

@@ -557,3 +557,32 @@ test("v2.3 --heavy-edit routes compositing through computer:bash and defaults to
     assert.ok(heavyCalls.length >= 1, "Expected computer:bash heavy-edit render");
     assert.match(text, /heavy-cut\.mp4/);
 });
+
+test("v2.4 MAI Image 2.7 Flash always receives >=768px multiple-of-16 dimensions for 16:9 and 9:16", async () => {
+    const { agent } = await loadAgent();
+    for (const flag of ["--aspect=16:9", "--aspect=9:16", "--aspect=1:1"]) {
+        const rt = createMockRuntime();
+        const res = await agent({
+            request: new Request("https://agent.local/v1/responses", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                    input: `Tech product launch ${flag} --image-only`,
+                    stream: false,
+                }),
+            }),
+            pollinations: rt.pollinations,
+            mcp: rt.mcp,
+        });
+        assert.equal(res.status, 200);
+        const imgCalls = rt.mcpCalls.filter((c) => c.tool === "generateImage");
+        assert.ok(imgCalls.length >= 1);
+        for (const c of imgCalls) {
+            assert.equal(c.args.model, "microsoft/mai-image-2.7-flash");
+            const [w, h] = String(c.args.size).split("x").map(Number);
+            assert.ok(w >= 768 && h >= 768, `MAI Image requires >=768px, got ${c.args.size}`);
+            assert.equal(w % 16, 0, `MAI Image width must be multiple of 16, got ${w}`);
+            assert.equal(h % 16, 0, `MAI Image height must be multiple of 16, got ${h}`);
+        }
+    }
+});

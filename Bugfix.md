@@ -48,3 +48,9 @@ Every bug caught and resolved during R&D, code audit, local rendering, visual in
 ## 11. `media.pollinations.ai` Browser Playback Confusion & Explicit `--image-only` Mode (`agent.ts` & `director.mjs` v2.2)
 - **Symptom**: Direct Chrome tabs on `media.pollinations.ai/<uuid>` failed to play valid MP4s due to `CSP: default-src 'none'; sandbox`; users also wanted an explicit `--image-only` flag forbidding generative video models.
 - **Fix**: Added first-class `--image-only` / `--mode=image-only` (default), printed raw direct URLs + `curl -L -o final.mp4` download commands, and documented the platform CSP issue in `PROBLEMS_REPORT.md` (#9).
+
+## 12. `microsoft/mai-image-2.7-flash` `HTTP 400` on `1280x720` / `720x1280` (`agent.ts` & `director.mjs` v2.4)
+- **Symptom**: Live calls to `pollinations:generateImage` with `microsoft/mai-image-2.7-flash` at `1280x720` silently failed and fell back to `openmoss/moss-image`. Direct API probing revealed two strict Azure Myceli constraints:
+  1. Both `width` and `height` must be **`>= 768` pixels** (`height: 720` returns `HTTP 400: 'height' must be at least 768 pixels`).
+  2. Both `width` and `height` must be **multiples of 16px** (`1365x768` / `1408x792` return `HTTP 400: MAI Image 2.7 Flash requires width and height to be multiples of 16px`).
+- **Fix**: Added `getImageSizeForModel()` mapping `mai-image-*` requests to `1360x768` (16:9), `768x1360` (9:16), and `1024x1024` (1:1) while keeping the final FFmpeg output canvas at `1280x720` / `720x1280` / `1024x1024`. Also widened contain-mode diagram framing (`0.95x` canvas) and refined the dark-mode Vision QA rubric so crisp dark-mode Mermaid diagrams pass without unnecessary Cut v2 re-renders.

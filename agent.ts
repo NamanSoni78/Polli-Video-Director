@@ -163,11 +163,16 @@ const FFMPEG_ARG_LIMIT = 1024;
 // 24fps cinematic cadence keeps hosted Alpine CPU FFmpeg renders ~5x faster (well under 110s cap)
 const FPS = 24;
 
-const ASPECT_DIMS: Record<AspectKey, { w: number; h: number; size: string }> = {
-    "16:9": { w: 1280, h: 720, size: "1280x720" },
-    "9:16": { w: 720, h: 1280, size: "720x1280" },
-    "1:1": { w: 1024, h: 1024, size: "1024x1024" },
+const ASPECT_DIMS: Record<AspectKey, { w: number; h: number; size: string; maiSize: string }> = {
+    "16:9": { w: 1280, h: 720, size: "1280x720", maiSize: "1360x768" },
+    "9:16": { w: 720, h: 1280, size: "720x1280", maiSize: "768x1360" },
+    "1:1": { w: 1024, h: 1024, size: "1024x1024", maiSize: "1024x1024" },
 };
+
+function getImageSizeForModel(model: string, aspect: AspectKey): string {
+    const dims = ASPECT_DIMS[aspect];
+    return model.toLowerCase().includes("mai-image") ? dims.maiSize : dims.size;
+}
 
 const MAI_VOICE_ALIASES: Record<string, string> = {
     harper: "en-US-Harper",
@@ -618,13 +623,14 @@ async function generateShotVisual(
     let lastErr: unknown;
     for (const model of candidates) {
         try {
-            const res = await mcp("pollinations", "generateImage", { prompt: fullPrompt, model, size: dims.size }, signal);
+            const reqSize = getImageSizeForModel(model, plan.aspect);
+            const res = await mcp("pollinations", "generateImage", { prompt: fullPrompt, model, size: reqSize }, signal);
             costs.push({
                 stage: `Shot ${shot.id}`,
                 resource: `pollinations:${model}`,
                 tier: "quest",
                 estimatedUsd: model.includes("schnell") ? 0.002 : model.includes("mai-image") ? 0.005 : 0.004,
-                note: `Keyframe (${dims.size}) + scripted ${shot.motion}`,
+                note: `Keyframe (${reqSize}) + scripted ${shot.motion}`,
             });
             return { url: extractMcpUrl(res), isVideo: false, modelUsed: model };
         } catch (err) {
@@ -1033,7 +1039,7 @@ Flag pass=false if any frame is dark/underexposed, blank, clipped, or mismatched
 
 function buildHelpMarkdown(): string {
     return [
-        "# Polli-Video-Director v2.3",
+        "# Polli-Video-Director v2.4",
         "",
         "Turns any prompt into a finished, narrated, visually-verified MP4 using **GPT-6 Luna**, **MAI Image 2.7 Flash**, **Microsoft MAI Voice 2.1 Flash**, `visuals` MCP charts/diagrams, and fast 24fps FFmpeg code compositing.",
         "",
