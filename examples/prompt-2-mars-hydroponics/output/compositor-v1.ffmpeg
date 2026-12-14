@@ -1,13 +1,16 @@
-[0:v]scale=2560:1440:force_original_aspect_ratio=increase,crop=2560:1440,zoompan=z='1.0+0.09*(0.5*(1-cos(PI*min(1,on/185))))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=185:s=1280x720:fps=30,trim=duration=6.16,setpts=PTS-STARTPTS,format=yuv420p[v0];
+[0:v]scale=2560:1440:force_original_aspect_ratio=increase,crop=2560:1440,zoompan=z='1.0+0.09*(0.5*(1-cos(PI*min(1,on/185))))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=185:s=1280x720:fps=30,unsharp=3:3:0.3,vignette=PI/7,trim=duration=6.16,setpts=PTS-STARTPTS,format=yuv420p[v0];
 [1:a]aresample=44100,aformat=channel_layouts=stereo,adelay=100|100,asetpts=PTS-STARTPTS[a0];
 [2:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=#090d16,setsar=1,loop=loop=263:size=1:start=0,fps=30,trim=duration=8.75,setpts=PTS-STARTPTS,format=yuv420p[v1];
 [3:a]aresample=44100,aformat=channel_layouts=stereo,adelay=5810|5810,asetpts=PTS-STARTPTS[a1];
 [4:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=#090d16,setsar=1,loop=loop=234:size=1:start=0,fps=30,trim=duration=7.78,setpts=PTS-STARTPTS,format=yuv420p[v2];
 [5:a]aresample=44100,aformat=channel_layouts=stereo,adelay=14110|14110,asetpts=PTS-STARTPTS[a2];
-[6:v]scale=2560:1440:force_original_aspect_ratio=increase,crop=2560:1440,zoompan=z='1.10-0.10*(0.5*(1-cos(PI*min(1,on/214))))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=214:s=1280x720:fps=30,trim=duration=7.13,setpts=PTS-STARTPTS,format=yuv420p[v3];
+[6:v]scale=2560:1440:force_original_aspect_ratio=increase,crop=2560:1440,zoompan=z='1.10-0.10*(0.5*(1-cos(PI*min(1,on/214))))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=214:s=1280x720:fps=30,unsharp=3:3:0.3,vignette=PI/7,trim=duration=7.13,setpts=PTS-STARTPTS,format=yuv420p[v3];
 [7:a]aresample=44100,aformat=channel_layouts=stereo,adelay=21440|21440,asetpts=PTS-STARTPTS[a3];
 [v0][v1]xfade=transition=slideright:duration=0.45:offset=5.71[vx1];
 [vx1][v2]xfade=transition=dissolve:duration=0.45:offset=14.01[vx2];
-[vx2][v3]xfade=transition=fade:duration=0.45:offset=21.34[vout];
+[vx2][v3]xfade=transition=fade:duration=0.45:offset=21.34[vchain];
+color=c=#38bdf8:s=1280x5:r=30:d=28.47[pbar];
+[vchain][pbar]overlay=x='-W+(W*t/28.47)':y=H-5:shortest=1,format=yuv420p[vbar];
+[vbar]drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Pressurized domes turn Martian ice into fresh food.':fontsize=20:fontcolor=#f8fafc:box=1:boxcolor=#090d16@0.82:boxborderw=10:x=(w-text_w)/2:y=h-62:enable='between(t,0.15,5.96)',drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Aeroponics uses 95\% less water and recycles crew CO2 into O2.':fontsize=20:fontcolor=#f8fafc:box=1:boxcolor=#090d16@0.82:boxborderw=10:x=(w-text_w)/2:y=h-62:enable='between(t,5.86,14.26)',drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Earth soil\: 250 L/kg vs. Mars aeroponics\: 12 L/kg.':fontsize=20:fontcolor=#f8fafc:box=1:boxcolor=#090d16@0.82:boxborderw=10:x=(w-text_w)/2:y=h-62:enable='between(t,14.16,21.59)',drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Off-world survival starts with keeping a single leaf alive.':fontsize=20:fontcolor=#f8fafc:box=1:boxcolor=#090d16@0.82:boxborderw=10:x=(w-text_w)/2:y=h-62:enable='between(t,21.49,28.27)',format=yuv420p[vout];
 [a0][a1][a2][a3]amix=inputs=4:duration=longest:normalize=0,apad=whole_dur=28.47,atrim=0:28.47,loudnorm=I=-16:TP=-1.5:LRA=11[narration];
 [narration]acopy[aout]

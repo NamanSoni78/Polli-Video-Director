@@ -47,18 +47,18 @@
     "totalUsd": 0
   },
   "logs": [
-    "[2026-12-14T12:21:50.965Z] Starting Polli-Video-Director v2 for \"Inside a Mars Hydroponic Greenhouse in 2045\" (4 shots, 16:9, mode=offline-low-budget-script, voice=en-GB-Emily)",
-    "[2026-12-14T12:21:51.329Z] Rendered studio SVG/HTML code visual for Shot 1 (1280x720, motion=zoom_in).",
-    "[2026-12-14T12:21:51.855Z] Rendered studio SVG/HTML code visual for Shot 2 (1280x720, motion=static).",
-    "[2026-12-14T12:21:52.404Z] Rendered studio SVG/HTML code visual for Shot 3 (1280x720, motion=static).",
-    "[2026-12-14T12:21:52.935Z] Rendered studio SVG/HTML code visual for Shot 4 (1280x720, motion=zoom_out).",
-    "[2026-12-14T12:21:53.107Z] Rendering Cut v1 via FFmpeg filter_complex_script (frame-locked adelay audio)...",
-    "[2026-12-14T12:22:01.056Z] Cut v1 rendered: 1280x720, 28.47s (expected 28.47s).",
-    "[2026-12-14T12:22:01.900Z] Extracted QA contact sheet: examples/prompt-2-mars-hydroponics/output/qa-contact-sheet-v1.png",
-    "[2026-12-14T12:22:02.121Z] QA Telemetry Shot 1 @ 3.04s: YAVG luminance = 39.6",
-    "[2026-12-14T12:22:02.275Z] QA Telemetry Shot 2 @ 10.04s: YAVG luminance = 39.8",
-    "[2026-12-14T12:22:02.410Z] QA Telemetry Shot 3 @ 17.86s: YAVG luminance = 44.4",
-    "[2026-12-14T12:22:02.756Z] QA Telemetry Shot 4 @ 24.87s: YAVG luminance = 39.5",
-    "[2026-12-14T12:22:02.759Z] Cut v1 passed all QA checks; promoted to examples/prompt-2-mars-hydroponics/output/final.mp4."
+    "[2026-12-14T12:41:58.018Z] Starting Polli-Video-Director v2 for \"Inside a Mars Hydroponic Greenhouse in 2045\" (4 shots, 16:9, mode=offline-low-budget-script, voice=en-GB-Emily)",
+    "[2026-12-14T12:41:58.395Z] Rendered studio SVG/HTML code visual for Shot 1 (1280x720, motion=zoom_in).",
+    "[2026-12-14T12:41:58.933Z] Rendered studio SVG/HTML code visual for Shot 2 (1280x720, motion=static).",
+    "[2026-12-14T12:41:59.470Z] Rendered studio SVG/HTML code visual for Shot 3 (1280x720, motion=static).",
+    "[2026-12-14T12:42:00.031Z] Rendered studio SVG/HTML code visual for Shot 4 (1280x720, motion=zoom_out).",
+    "[2026-12-14T12:42:00.211Z] Rendering Cut v1 via FFmpeg filter_complex_script (frame-locked adelay audio)...",
+    "[2026-12-14T12:42:11.347Z] Cut v1 rendered: 1280x720, 28.47s (expected 28.47s).",
+    "[2026-12-14T12:42:12.061Z] Extracted QA contact sheet: examples/prompt-2-mars-hydroponics/output/qa-contact-sheet-v1.png",
+    "[2026-12-14T12:42:12.263Z] QA Telemetry Shot 1 @ 3.04s: YAVG luminance = 35.4",
+    "[2026-12-14T12:42:12.401Z] QA Telemetry Shot 2 @ 10.04s: YAVG luminance = 39.9",
+    "[2026-12-14T12:42:12.534Z] QA Telemetry Shot 3 @ 17.86s: YAVG luminance = 45.3",
+    "[2026-12-14T12:42:12.830Z] QA Telemetry Shot 4 @ 24.87s: YAVG luminance = 35.7",
+    "[2026-12-14T12:42:12.832Z] Cut v1 passed all QA checks; promoted to examples/prompt-2-mars-hydroponics/output/final.mp4."
   ]
 }

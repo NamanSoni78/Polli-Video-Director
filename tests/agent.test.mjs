@@ -341,6 +341,8 @@ test("low-budget default uses GPT-6 Luna, MOSS Image, MAI Voice, eased scripts, 
     assert.match(text, /adelay=/);
     assert.match(text, /cos\(PI/);
     assert.match(text, /Cut v2 Post-Fix Verification/);
+    assert.match(text, /\[pbar\]/);
+    assert.match(text, /Itemized Cost Ledger/);
 });
 
 test("video mode routes hero shot to minimax/minimax-h3 and secondary shot to alibaba/wan-2.2-fast with valid SSE", async () => {
@@ -409,4 +411,27 @@ test("all upstream skills include unchanged SKILL.md and LICENSE files", async (
             assert.ok(licText.length > 50, `${skill}/LICENSE must be present`);
         }
     }
+});
+
+test("dry-run mode plans shots and estimates cost without spending media MCPs", async () => {
+    const { agent } = await loadAgent();
+    const rt = createMockRuntime();
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+                input: "Explain quantum tunneling in 20 seconds --dry-run",
+                stream: false,
+            }),
+        }),
+        pollinations: rt.pollinations,
+        mcp: rt.mcp,
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    const text = json.output[0].content[0].text;
+    assert.equal(rt.mcpCalls.length, 0, "Dry-run must make zero media MCP calls");
+    assert.match(text, /Dry-Run Cost Estimate/);
+    assert.match(text, /\$0\.0003/);
 });

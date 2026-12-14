@@ -1,13 +1,16 @@
-[0:v]scale=2560:1440:force_original_aspect_ratio=increase,crop=2560:1440,zoompan=z='1.0+0.09*(0.5*(1-cos(PI*min(1,on/214))))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=214:s=1280x720:fps=30,trim=duration=7.13,setpts=PTS-STARTPTS,eq=brightness=-0.55:contrast=0.65,format=yuv420p[v0];
+[0:v]scale=2560:1440:force_original_aspect_ratio=increase,crop=2560:1440,zoompan=z='1.0+0.09*(0.5*(1-cos(PI*min(1,on/214))))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=214:s=1280x720:fps=30,unsharp=3:3:0.3,vignette=PI/7,trim=duration=7.13,setpts=PTS-STARTPTS,eq=brightness=-0.55:contrast=0.65,format=yuv420p[v0];
 [1:a]aresample=44100,aformat=channel_layouts=stereo,adelay=100|100,asetpts=PTS-STARTPTS[a0];
 [2:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=#090d16,setsar=1,loop=loop=253:size=1:start=0,fps=30,trim=duration=8.43,setpts=PTS-STARTPTS,format=yuv420p[v1];
 [3:a]aresample=44100,aformat=channel_layouts=stereo,adelay=6780|6780,asetpts=PTS-STARTPTS[a1];
 [4:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=#090d16,setsar=1,loop=loop=205:size=1:start=0,fps=30,trim=duration=6.81,setpts=PTS-STARTPTS,format=yuv420p[v2];
 [5:a]aresample=44100,aformat=channel_layouts=stereo,adelay=14760|14760,asetpts=PTS-STARTPTS[a2];
-[6:v]scale=2560:1440:force_original_aspect_ratio=increase,crop=2560:1440,zoompan=z='1.10-0.10*(0.5*(1-cos(PI*min(1,on/195))))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=195:s=1280x720:fps=30,trim=duration=6.50,setpts=PTS-STARTPTS,format=yuv420p[v3];
+[6:v]scale=2560:1440:force_original_aspect_ratio=increase,crop=2560:1440,zoompan=z='1.10-0.10*(0.5*(1-cos(PI*min(1,on/195))))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=195:s=1280x720:fps=30,unsharp=3:3:0.3,vignette=PI/7,trim=duration=6.50,setpts=PTS-STARTPTS,format=yuv420p[v3];
 [7:a]aresample=44100,aformat=channel_layouts=stereo,adelay=21120|21120,asetpts=PTS-STARTPTS[a3];
 [v0][v1]xfade=transition=wipeleft:duration=0.45:offset=6.68[vx1];
 [vx1][v2]xfade=transition=dissolve:duration=0.45:offset=14.66[vx2];
-[vx2][v3]xfade=transition=fade:duration=0.45:offset=21.02[vout];
+[vx2][v3]xfade=transition=fade:duration=0.45:offset=21.02[vchain];
+color=c=#38bdf8:s=1280x5:r=30:d=27.52[pbar];
+[vchain][pbar]overlay=x='-W+(W*t/27.52)':y=H-5:shortest=1,format=yuv420p[vbar];
+[vbar]drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Every web address triggers a global relay race.':fontsize=20:fontcolor=#f8fafc:box=1:boxcolor=#090d16@0.82:boxborderw=10:x=(w-text_w)/2:y=h-62:enable='between(t,0.15,6.93)',drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Cache → Recursive Resolver → Root & TLD → Authoritative IP.':fontsize=20:fontcolor=#f8fafc:box=1:boxcolor=#090d16@0.82:boxborderw=10:x=(w-text_w)/2:y=h-62:enable='between(t,6.83,14.91)',drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Cached lookups\: ~12 ms. Full cold recursion\: ~38 ms.':fontsize=20:fontcolor=#f8fafc:box=1:boxcolor=#090d16@0.82:boxborderw=10:x=(w-text_w)/2:y=h-62:enable='between(t,14.81,21.27)',drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='TTL caching keeps the web feeling instant.':fontsize=20:fontcolor=#f8fafc:box=1:boxcolor=#090d16@0.82:boxborderw=10:x=(w-text_w)/2:y=h-62:enable='between(t,21.17,27.32)',format=yuv420p[vout];
 [a0][a1][a2][a3]amix=inputs=4:duration=longest:normalize=0,apad=whole_dur=27.52,atrim=0:27.52,loudnorm=I=-16:TP=-1.5:LRA=11[narration];
 [narration]acopy[aout]

@@ -280,10 +280,9 @@ function buildSvgScene(shot, plan, dims) {
     ${contentSvg}
   </g>
 
-  <line x1="${pad}" y1="${h - 80}" x2="${w - pad}" y2="${h - 80}" stroke="#1e293b" stroke-width="1.5"/>
-  <text x="${pad}" y="${h - 44}" fill="#94a3b8" font-family="DejaVu Sans, sans-serif" font-size="16">Polli-Video-Director v2 · Scripted Motion Compositor</text>
-  <rect x="${w - pad - 240}" y="${h - 54}" width="240" height="8" rx="4" fill="#1e293b"/>
-  <rect x="${w - pad - 240}" y="${h - 54}" width="${progressW}" height="8" rx="4" fill="${accent}"/>
+  <line x1="${pad}" y1="${h - 114}" x2="${w - pad}" y2="${h - 114}" stroke="#1e293b" stroke-width="1.2"/>
+  <text x="${pad}" y="${h - 92}" fill="#64748b" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="600">POLLI-VIDEO-DIRECTOR v2.1 · SCRIPTED MOTION COMPOSITOR</text>
+  
 </svg>`;
 }
 
@@ -450,7 +449,7 @@ function buildFiltergraphAndSrt(assets, dims, opts) {
         } else {
             const { z, x, y } = buildMotionExpr(a.shot.motion, frames);
             lines.push(
-                `[${vIdx}:v]scale=${w * 2}:${h * 2}:force_original_aspect_ratio=increase,crop=${w * 2}:${h * 2},zoompan=z='${z}':x='${x}':y='${y}':d=${frames}:s=${w}x${h}:fps=${FPS},trim=duration=${dur.toFixed(2)},setpts=PTS-STARTPTS${eq},format=yuv420p[v${i}]`,
+                `[${vIdx}:v]scale=${w * 2}:${h * 2}:force_original_aspect_ratio=increase,crop=${w * 2}:${h * 2},zoompan=z='${z}':x='${x}':y='${y}':d=${frames}:s=${w}x${h}:fps=${FPS},unsharp=3:3:0.3,vignette=PI/7,trim=duration=${dur.toFixed(2)},setpts=PTS-STARTPTS${eq},format=yuv420p[v${i}]`,
             );
         }
 
@@ -464,13 +463,39 @@ function buildFiltergraphAndSrt(assets, dims, opts) {
     let curV = "v0";
     for (const step of xfadeSteps) {
         const tr = assets[step.idx].shot.transition || "fade";
-        const outV = step.idx === assets.length - 1 ? "vout" : `vx${step.idx}`;
+        const outV = step.idx === assets.length - 1 ? "vchain" : `vx${step.idx}`;
         lines.push(
             `[${curV}][v${step.idx}]xfade=transition=${tr}:duration=${step.td.toFixed(2)}:offset=${step.offset.toFixed(2)}[${outV}]`,
         );
         curV = outV;
     }
-    if (assets.length === 1) lines.push(`[v0]copy[vout]`);
+    if (assets.length === 1) lines.push(`[v0]copy[vchain]`);
+
+    // Smooth animated timeline progress bar across bottom edge (font-free)
+    lines.push(`color=c=#38bdf8:s=${w}x5:r=${FPS}:d=${totalDur.toFixed(2)}[pbar]`);
+    const postBar = opts.fontFile ? "vbar" : "vout";
+    lines.push(
+        `[vchain][pbar]overlay=x='-W+(W*t/${totalDur.toFixed(2)})':y=H-5:shortest=1,format=yuv420p[${postBar}]`,
+    );
+
+    // Optional burned-in lower-third captions when DejaVuSans-Bold is available locally
+    if (opts.fontFile) {
+        const escDt = (txt) =>
+            String(txt ?? "")
+                .replace(/\\/g, "\\\\")
+                .replace(/:/g, "\\:")
+                .replace(/'/g, "\\'")
+                .replace(/%/g, "\\%");
+        const drawChain = assets
+            .map((a, i) => {
+                const st = (starts[i] + 0.15).toFixed(2);
+                const en = Math.min(totalDur - 0.08, starts[i] + durs[i] - 0.2).toFixed(2);
+                const cap = escDt((a.shot.caption || a.shot.narration || "").slice(0, 74));
+                return `drawtext=fontfile=${opts.fontFile}:text='${cap}':fontsize=20:fontcolor=#f8fafc:box=1:boxcolor=#090d16@0.82:boxborderw=10:x=(w-text_w)/2:y=h-62:enable='between(t,${st},${en})'`;
+            })
+            .join(",");
+        lines.push(`[vbar]${drawChain},format=yuv420p[vout]`);
+    }
 
     if (assets.length === 1) {
         lines.push(
@@ -760,10 +785,17 @@ async function main() {
         });
     }
 
+    let fontFile = null;
+    try {
+        await fs.access("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf");
+        fontFile = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+    } catch {}
+
     const renderVideo = async (outMp4, fgPath, srtPath, transitionDuration) => {
         const comp = buildFiltergraphAndSrt(assets, dims, {
             musicInputIndex: musicPath ? assets.length * 2 : null,
             transitionDuration,
+            fontFile,
         });
         await fs.writeFile(fgPath, comp.filtergraph, "utf8");
         await fs.writeFile(srtPath, comp.srt, "utf8");
