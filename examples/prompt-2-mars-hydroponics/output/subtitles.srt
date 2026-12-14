@@ -1,15 +1,15 @@
 1
-00:00:00,100 --> 00:00:04,680
+00:00:00,100 --> 00:00:05,980
 Pressurized domes turn Martian ice into fresh food.
 
 2
-00:00:04,530 --> 00:00:10,030
+00:00:05,810 --> 00:00:14,280
 Aeroponics uses 95% less water and recycles crew CO2 into O2.
 
 3
-00:00:09,880 --> 00:00:15,380
+00:00:14,110 --> 00:00:21,610
 Earth soil: 250 L/kg vs. Mars aeroponics: 12 L/kg.
 
 4
-00:00:15,230 --> 00:00:20,520
+00:00:21,440 --> 00:00:28,290
 Off-world survival starts with keeping a single leaf alive.

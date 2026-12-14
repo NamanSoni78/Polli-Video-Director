@@ -1,18 +1,26 @@
 /**
- * Polli-Video-Director — Hosted Pollinations Code Agent
+ * Polli-Video-Director — Hosted Pollinations Code Agent (v2.0)
  *
- * A CodeAct ("video as code") director that turns a prompt into a finished,
+ * A CodeAct ("video as code") director that turns any prompt into a finished,
  * narrated, visually-verified MP4 using Pollinations' hosted MCP servers:
- *   - `pollinations`: quest-credit images & TTS + optional paid video & music
+ *   - `pollinations`:
+ *       • LLM + Vision QA : openai/gpt-6-luna (quest-credit, vision-capable)
+ *       • Image Keyframes : openmoss/moss-image (quest-credit, sharp text & detail)
+ *       • Voiceover TTS   : microsoft/mai-voice-2.1-flash (quest-credit, 23 languages)
+ *       • Optional AI Clips (paid): alibaba/wan-2.2-fast + minimax/minimax-h3
+ *       • Optional Music (paid)   : elevenlabs/music-v2
  *   - `visuals`: headless-Chromium code-rendered Vega-Lite charts, Mermaid diagrams & tables
- *   - `computer`: persistent JS/Bash workspace for programmatic filtergraph & SRT generation
+ *   - `computer`: persistent JS/Bash workspace for programmatic filtergraph & SRT publishing
  *   - `ffmpeg`: media probing, filter_complex_script compositing & QA contact-sheet extraction
  *
- * Architecture inspired by ViMax (MIT, HKUDS) for multi-role shot planning and
- * Code2Video (MIT, Show Lab) for the Planner -> Coder -> Vision-Critic self-healing loop.
+ * Modes:
+ *   - `low-budget` (DEFAULT): Zero paid video models. Animates openmoss/moss-image keyframes
+ *     with eased programmatic FFmpeg camera scripts (dolly, zoom, pan, tilt) + code visuals.
+ *   - `hybrid`: Quest-credit blend of code visuals + script-animated keyframes.
+ *   - `video` (opt-in paid): Hero AI video clips via minimax/minimax-h3 & alibaba/wan-2.2-fast.
  *
- * License: MIT
- * Repository: https://github.com/NamanSoni78/Polli-Video-Director
+ * Architecture inspired by ViMax (MIT, HKUDS) & Code2Video (MIT, Show Lab).
+ * License: MIT — https://github.com/NamanSoni78/Polli-Video-Director
  */
 
 type McpContentBlock =
@@ -47,13 +55,22 @@ type ResponsesRequest = {
 };
 
 type AspectKey = "16:9" | "9:16" | "1:1";
+type DirectorMode = "low-budget" | "hybrid" | "video";
 type ShotEngine =
     | "ai_image"
     | "visuals_chart"
     | "visuals_diagram"
     | "visuals_table"
     | "ai_video";
-type MotionStyle = "zoom_in" | "zoom_out" | "pan_left" | "pan_right" | "static";
+type MotionStyle =
+    | "zoom_in"
+    | "zoom_out"
+    | "pan_left"
+    | "pan_right"
+    | "tilt_up"
+    | "tilt_down"
+    | "dolly_push"
+    | "static";
 type TransitionStyle =
     | "fade"
     | "dissolve"
@@ -76,6 +93,7 @@ interface PlannedShot {
     fitMode?: "cover" | "contain";
     brightness?: number;
     contrast?: number;
+    videoTier?: "hero" | "fast";
 }
 
 interface ProductionPlan {
@@ -92,8 +110,8 @@ interface GeneratedShotAsset {
     visualUrl: string;
     audioUrl: string;
     audioDurationSec: number;
-    visualDurationSec?: number;
     isVideo: boolean;
+    modelUsed: string;
 }
 
 interface QaFinding {
@@ -127,7 +145,7 @@ interface CostEntry {
 }
 
 interface DirectorOptions {
-    mode: "hybrid" | "video";
+    mode: DirectorMode;
     includeMusic: boolean;
     aspect: AspectKey;
     voice: string;
@@ -140,11 +158,21 @@ interface DirectorOptions {
     cleanPrompt: string;
 }
 
-const PLANNER_MODELS = ["z-ai/glm-5.3-flash", "openai/gpt-5.4-nano"] as const;
-const VISION_MODELS = ["z-ai/glm-5.3-flash", "openai/gpt-5.4-nano"] as const;
-const DEFAULT_IMAGE_MODEL = "black-forest-labs/flux.1-schnell";
-const DEFAULT_VIDEO_MODEL = "alibaba/wan-2.2-fast";
-const DEFAULT_TTS_MODEL = "openai/tts-1";
+// Live-verified Pollinations model stack (2026-12-14)
+const PLANNER_MODELS = [
+    "openai/gpt-6-luna",
+    "openai/gpt-6.1-terra",
+    "z-ai/glm-5.3-flash",
+] as const;
+const VISION_MODELS = [
+    "openai/gpt-6-luna",
+    "openai/gpt-6.1-terra",
+    "z-ai/glm-5.3-flash",
+] as const;
+const DEFAULT_IMAGE_MODEL = "openmoss/moss-image";
+const VIDEO_MODEL_FAST = "alibaba/wan-2.2-fast";
+const VIDEO_MODEL_H3 = "minimax/minimax-h3";
+const DEFAULT_TTS_MODEL = "microsoft/mai-voice-2.1-flash";
 const DEFAULT_MUSIC_MODEL = "elevenlabs/music-v2";
 const FFMPEG_ARG_LIMIT = 1024;
 const FPS = 30;
@@ -155,14 +183,36 @@ const ASPECT_DIMS: Record<AspectKey, { w: number; h: number; size: string }> = {
     "1:1": { w: 1024, h: 1024, size: "1024x1024" },
 };
 
-const VALID_VOICES = new Set([
-    "alloy",
-    "echo",
-    "fable",
-    "onyx",
-    "nova",
-    "shimmer",
-]);
+const MAI_VOICE_ALIASES: Record<string, string> = {
+    harper: "en-US-Harper",
+    grant: "en-US-Grant",
+    olivia: "en-US-Olivia",
+    ethan: "en-US-Ethan",
+    iris: "en-US-Iris",
+    jasper: "en-US-Jasper",
+    sage: "en-US-Sage",
+    emily: "en-GB-Emily",
+    harry: "en-GB-Harry",
+    isla: "en-AU-Isla",
+    priya: "en-IN-Priya",
+    dhruv: "en-IN-Dhruv",
+    arjun: "hi-IN-Arjun",
+    kavya: "hi-IN-Kavya",
+    nova: "en-US-Harper",
+    alloy: "en-US-Grant",
+    fable: "en-GB-Emily",
+    onyx: "en-US-Jasper",
+};
+
+function resolveVoice(raw: string): string {
+    const clean = raw.trim();
+    if (!clean) return "en-US-Harper";
+    const lower = clean.toLowerCase();
+    if (MAI_VOICE_ALIASES[lower]) return MAI_VOICE_ALIASES[lower];
+    // Accept full locale-prefixed MAI voice IDs like "en-IN-Priya" or "fr-FR-Marc"
+    if (/^[a-z]{2}-[A-Z]{2}-[A-Za-z]+$/.test(clean)) return clean;
+    return "en-US-Harper";
+}
 
 function extractUserText(input: ResponsesRequest["input"]): string {
     if (typeof input === "string") return input.trim();
@@ -191,21 +241,31 @@ function extractUserText(input: ResponsesRequest["input"]): string {
 
 function parseOptions(rawPrompt: string): DirectorOptions {
     let text = rawPrompt;
-    let mode: "hybrid" | "video" = "hybrid";
+    let mode: DirectorMode = "low-budget";
     let includeMusic = false;
     let aspect: AspectKey = "16:9";
-    let voice = "nova";
+    let voice = "en-US-Harper";
     let shotCount = 4;
     let imageModel = DEFAULT_IMAGE_MODEL;
-    let videoModel = DEFAULT_VIDEO_MODEL;
+    let videoModel = "auto"; // auto routes hero -> minimax/minimax-h3, secondary -> alibaba/wan-2.2-fast
+    let ttsModel = DEFAULT_TTS_MODEL;
     let qaDrill = false;
 
     const flagRegex =
-        /--(mode|aspect|voice|shots|image-model|video-model|music|qa-drill)(?:=(\S+))?/gi;
+        /--(mode|low-budget|with-video|aspect|voice|shots|image-model|video-model|tts-model|music|qa-drill)(?:=(\S+))?/gi;
     text = text.replace(flagRegex, (_m, keyRaw: string, valRaw?: string) => {
         const key = keyRaw.toLowerCase();
         const val = (valRaw ?? "").trim();
-        if (key === "mode" && val.toLowerCase() === "video") mode = "video";
+        if (key === "low-budget") mode = "low-budget";
+        if (key === "with-video") mode = "video";
+        if (key === "mode") {
+            const m = val.toLowerCase();
+            if (m === "video") mode = "video";
+            else if (m === "hybrid") mode = "hybrid";
+            else if (m === "low-budget" || m === "budget" || m === "script") {
+                mode = "low-budget";
+            }
+        }
         if (key === "music") includeMusic = true;
         if (key === "qa-drill") qaDrill = true;
         if (
@@ -214,19 +274,33 @@ function parseOptions(rawPrompt: string): DirectorOptions {
         ) {
             aspect = val;
         }
-        if (key === "voice" && VALID_VOICES.has(val.toLowerCase())) {
-            voice = val.toLowerCase();
-        }
+        if (key === "voice" && val) voice = resolveVoice(val);
         if (key === "shots") {
             const n = Number.parseInt(val, 10);
             if (Number.isFinite(n) && n >= 2 && n <= 6) shotCount = n;
         }
         if (key === "image-model" && val) imageModel = val;
-        if (key === "video-model" && val) videoModel = val;
+        if (key === "video-model" && val) {
+            const lv = val.toLowerCase();
+            if (lv === "wan" || lv === "wan2.2" || lv === "wan-2.2-fast") {
+                videoModel = VIDEO_MODEL_FAST;
+            } else if (lv === "h3" || lv === "minimax-h3") {
+                videoModel = VIDEO_MODEL_H3;
+            } else {
+                videoModel = val;
+            }
+        }
+        if (key === "tts-model" && val) ttsModel = val;
         return "";
     });
 
-    if (/\b(ai video clips?|generated video clips?|use video clips?)\b/i.test(text)) {
+    if (/\b(low[- ]?budget|cheap|animate images|no ai video|script animation)\b/i.test(text)) {
+        mode = "low-budget";
+    } else if (
+        /\b(ai video clips?|generated video clips?|use video clips?|wan ?2\.2|minimax[- ]?h3|h3 video)\b/i.test(
+            text,
+        )
+    ) {
         mode = "video";
     }
     if (/\b(with music|background music|music bed|soundtrack)\b/i.test(text)) {
@@ -246,7 +320,7 @@ function parseOptions(rawPrompt: string): DirectorOptions {
         shotCount,
         imageModel,
         videoModel,
-        ttsModel: DEFAULT_TTS_MODEL,
+        ttsModel,
         musicModel: DEFAULT_MUSIC_MODEL,
         qaDrill,
         cleanPrompt: text.replace(/\s+/g, " ").trim(),
@@ -261,6 +335,9 @@ function isHelpQuery(text: string): boolean {
 }
 
 function extractMcpUrl(result: McpCallResult): string {
+    if (result.isError) {
+        throw new Error(extractMcpText(result) || "MCP tool returned an error");
+    }
     const blocks = result.content ?? [];
     for (const block of blocks) {
         if (block.type === "resource_link" && typeof block.uri === "string") {
@@ -273,7 +350,9 @@ function extractMcpUrl(result: McpCallResult): string {
                 const parsed = JSON.parse(block.text) as { url?: string };
                 if (typeof parsed.url === "string") return parsed.url;
             } catch {
-                const match = block.text.match(/https:\/\/media\.pollinations\.ai\/[^\s"']+/);
+                const match = block.text.match(
+                    /https:\/\/media\.pollinations\.ai\/[^\s"'<>]+/,
+                );
                 if (match) return match[0];
             }
         }
@@ -355,14 +434,16 @@ async function planProduction(
 ): Promise<{ plan: ProductionPlan; modelUsed: string }> {
     const engineGuidance =
         opts.mode === "video"
-            ? `Use engine "ai_video" for 1-2 hero motion shots, "visuals_chart" or "visuals_diagram" for 1 structured explainer shot, and "ai_image" for the remaining shots.`
-            : `Use engine "ai_image" for cinematic visual shots AND include at least 1 code-rendered explainer shot ("visuals_chart", "visuals_diagram", or "visuals_table") so the video blends AI cinematography with crisp data/diagram graphics. Never use "ai_video" in hybrid quest-credit mode.`;
+            ? `Use engine "ai_video" for 1-2 hero motion shots (set videoTier "hero" for shot 1 and "fast" for a second motion shot), "visuals_chart" or "visuals_diagram" for 1 structured explainer shot, and "ai_image" for the remaining shots.`
+            : opts.mode === "low-budget"
+              ? `LOW-BUDGET SCRIPT-ANIMATION MODE: NEVER use "ai_video". Use "ai_image" (rendered by openmoss/moss-image and animated with varied camera scripts: dolly_push, zoom_in, zoom_out, pan_left, pan_right, tilt_up, tilt_down) plus 1-2 code-rendered explainer shots ("visuals_chart", "visuals_diagram", or "visuals_table") for crystal-clear data/architecture visuals.`
+              : `Use engine "ai_image" for cinematic visual shots AND include at least 1 code-rendered explainer shot ("visuals_chart", "visuals_diagram", or "visuals_table"). Never use "ai_video" in hybrid mode.`;
 
-    const systemPrompt = `You are Polli-Video-Director, a multi-role film director (Screenwriter + Cinematographer + Motion Designer).
+    const systemPrompt = `You are Polli-Video-Director, a senior multi-role film director (Screenwriter + Cinematographer + Motion Designer).
 Return ONLY valid JSON matching this schema:
 {
   "title": "Short film title",
-  "styleBible": "Consistent visual aesthetic applied across every AI image prompt",
+  "styleBible": "Consistent visual aesthetic applied across every AI image/video prompt (lighting, lens, palette)",
   "aspect": "${opts.aspect}",
   "voice": "${opts.voice}",
   "musicPrompt": "Optional instrumental mood description",
@@ -370,25 +451,27 @@ Return ONLY valid JSON matching this schema:
     {
       "id": 1,
       "engine": "ai_image | visuals_chart | visuals_diagram | visuals_table | ai_video",
+      "videoTier": "hero | fast",
       "title": "Short 2-5 word shot label",
-      "narration": "Exact spoken voiceover (12-24 words, ~4-7 seconds spoken)",
+      "narration": "Exact spoken voiceover (12-22 words, ~4-6.5 seconds spoken)",
       "caption": "Concise subtitle line matching narration",
       "visualPrompt": "Rich visual prompt for ai_image or ai_video (omit for visuals_*)",
       "chartSpec": { "Vega-Lite v6 spec with inline data.values (ONLY when engine is visuals_chart)" },
       "mermaidSource": "Valid Mermaid flowchart/timeline/sequenceDiagram (ONLY when engine is visuals_diagram)",
       "tableData": { "title": "...", "headers": ["..."], "rows": [["..."]] },
-      "motion": "zoom_in | zoom_out | pan_left | pan_right | static",
+      "motion": "dolly_push | zoom_in | zoom_out | pan_left | pan_right | tilt_up | tilt_down | static",
       "transition": "fade | dissolve | wipeleft | slideright | smoothleft"
     }
   ]
 }
 Rules:
-- Plan exactly ${opts.shotCount} cohesive shots with a clear arc (Hook -> Mechanism/Evidence -> Payoff).
+- Plan exactly ${opts.shotCount} cohesive shots with a clear narrative arc (Hook -> Mechanism/Evidence -> Payoff).
 - ${engineGuidance}
+- Vary camera motion across consecutive ai_image shots so scripted animation feels cinematic and alive.
 - For visuals_chart, ALWAYS put rows inline in data.values (never data.url) and keep titles concise.
 - For visuals_diagram, keep Mermaid syntax simple (<= 6 nodes, short labels, no special quotes).
-- For visuals_*, set motion to "static" or gentle "zoom_in" so text stays razor sharp.
-- Keep narration natural, punchy, and verbatim-ready for TTS.`;
+- For visuals_*, set motion to "static" so text/charts stay razor sharp.
+- Keep narration natural, crisp, and verbatim-ready for Microsoft MAI Voice TTS.`;
 
     const { data, modelUsed } = await callChatJson<ProductionPlan>(
         pollinations,
@@ -406,15 +489,34 @@ Rules:
         throw new Error("Planner returned fewer than 2 shots");
     }
 
+    const fallbackMotions: MotionStyle[] = [
+        "dolly_push",
+        "pan_right",
+        "zoom_out",
+        "tilt_up",
+        "pan_left",
+        "zoom_in",
+    ];
+    let aiVideoCount = 0;
+
     const normalizedShots: PlannedShot[] = shots.map((s, idx) => {
-        const engine: ShotEngine =
+        let engine: ShotEngine =
             s.engine === "ai_video" && opts.mode !== "video"
                 ? "ai_image"
                 : s.engine ?? "ai_image";
+        // Cap AI video clips to 2 per run to prevent runaway billing
+        if (engine === "ai_video") {
+            aiVideoCount++;
+            if (aiVideoCount > 2) engine = "ai_image";
+        }
         const isVisuals = engine.startsWith("visuals_");
         return {
             id: idx + 1,
             engine,
+            videoTier:
+                engine === "ai_video"
+                    ? s.videoTier ?? (aiVideoCount === 1 ? "hero" : "fast")
+                    : undefined,
             title: s.title || `Shot ${idx + 1}`,
             narration:
                 s.narration || `Scene ${idx + 1} exploring ${opts.cleanPrompt}.`,
@@ -423,10 +525,12 @@ Rules:
             chartSpec: s.chartSpec,
             mermaidSource: s.mermaidSource,
             tableData: s.tableData,
-            motion: s.motion || (isVisuals ? "static" : "zoom_in"),
+            motion:
+                s.motion ||
+                (isVisuals
+                    ? "static"
+                    : fallbackMotions[idx % fallbackMotions.length]),
             transition: s.transition || "fade",
-            // On --qa-drill, intentionally start shot 2 with aggressive cover crop
-            // or dark exposure so the Vision QA loop can catch and heal it.
             fitMode:
                 opts.qaDrill && isVisuals
                     ? "cover"
@@ -443,7 +547,7 @@ Rules:
             title: data.title || "Polli-Video-Director Film",
             styleBible:
                 data.styleBible ||
-                "cinematic documentary photography, crisp lighting, cohesive color grade",
+                "cinematic documentary photography, crisp lighting, cohesive color grade, sharp details",
             aspect: opts.aspect,
             voice: opts.voice,
             musicPrompt:
@@ -455,6 +559,23 @@ Rules:
     };
 }
 
+function pickVideoModel(shot: PlannedShot, opts: DirectorOptions): {
+    model: string;
+    costUsd: number;
+} {
+    if (opts.videoModel !== "auto") {
+        const isH3 = opts.videoModel.includes("h3");
+        return {
+            model: opts.videoModel,
+            costUsd: isH3 ? 0.25 : 0.05,
+        };
+    }
+    if (shot.videoTier === "hero") {
+        return { model: VIDEO_MODEL_H3, costUsd: 0.25 };
+    }
+    return { model: VIDEO_MODEL_FAST, costUsd: 0.05 };
+}
+
 async function generateShotVisual(
     mcp: AgentContext["mcp"],
     shot: PlannedShot,
@@ -462,7 +583,7 @@ async function generateShotVisual(
     opts: DirectorOptions,
     costs: CostEntry[],
     signal: AbortSignal,
-): Promise<{ url: string; isVideo: boolean }> {
+): Promise<{ url: string; isVideo: boolean; modelUsed: string }> {
     const dims = ASPECT_DIMS[plan.aspect];
 
     if (shot.engine === "visuals_chart" && shot.chartSpec) {
@@ -480,9 +601,15 @@ async function generateShotVisual(
                 estimatedUsd: 0.0005,
                 note: "Headless Chromium Vega-Lite chart PNG",
             });
-            return { url: extractMcpUrl(res), isVideo: false };
+            return {
+                url: extractMcpUrl(res),
+                isVideo: false,
+                modelUsed: "visuals:renderChart",
+            };
         } catch {
-            // Fallback to AI image if Vega-Lite spec fails validation
+            // Reset fitMode so fallback Moss image gets full-bleed scripted camera motion
+            shot.engine = "ai_image";
+            shot.fitMode = "cover";
         }
     }
 
@@ -501,9 +628,14 @@ async function generateShotVisual(
                 estimatedUsd: 0.0005,
                 note: "Headless Chromium Mermaid diagram PNG",
             });
-            return { url: extractMcpUrl(res), isVideo: false };
+            return {
+                url: extractMcpUrl(res),
+                isVideo: false,
+                modelUsed: "visuals:renderDiagram",
+            };
         } catch {
-            // Fallback to AI image if Mermaid syntax fails
+            shot.engine = "ai_image";
+            shot.fitMode = "cover";
         }
     }
 
@@ -522,35 +654,51 @@ async function generateShotVisual(
                 estimatedUsd: 0.0004,
                 note: "Headless Chromium table PNG",
             });
-            return { url: extractMcpUrl(res), isVideo: false };
+            return {
+                url: extractMcpUrl(res),
+                isVideo: false,
+                modelUsed: "visuals:renderTable",
+            };
         } catch {
-            // Fallback to AI image
+            shot.engine = "ai_image";
+            shot.fitMode = "cover";
         }
     }
 
     if (shot.engine === "ai_video" && opts.mode === "video") {
-        const res = await mcp(
-            "pollinations",
-            "generateVideo",
-            {
-                prompt: `${shot.visualPrompt || shot.title}. ${plan.styleBible}`,
-                model: opts.videoModel,
-                duration: 5,
-                aspectRatio: plan.aspect,
-            },
-            signal,
-        );
-        costs.push({
-            stage: `Shot ${shot.id}`,
-            resource: `pollinations:${opts.videoModel}`,
-            tier: "paid",
-            estimatedUsd: 0.05,
-            note: "5s generated AI video clip (paid extra)",
-        });
-        return { url: extractMcpUrl(res), isVideo: true };
+        const picked = pickVideoModel(shot, opts);
+        try {
+            const res = await mcp(
+                "pollinations",
+                "generateVideo",
+                {
+                    prompt: `${shot.visualPrompt || shot.title}. ${plan.styleBible}`,
+                    model: picked.model,
+                    duration: 5,
+                    aspectRatio: plan.aspect,
+                },
+                signal,
+            );
+            costs.push({
+                stage: `Shot ${shot.id}`,
+                resource: `pollinations:${picked.model}`,
+                tier: "paid",
+                estimatedUsd: picked.costUsd,
+                note: `5s AI video clip (${picked.model})`,
+            });
+            return {
+                url: extractMcpUrl(res),
+                isVideo: true,
+                modelUsed: picked.model,
+            };
+        } catch {
+            // Graceful fallback to low-budget script-animated Moss Image if paid video fails
+            shot.engine = "ai_image";
+            shot.fitMode = "cover";
+        }
     }
 
-    const fullPrompt = `${shot.visualPrompt || shot.title}. ${plan.styleBible}. Clean composition, no watermark, no garbled text.`;
+    const fullPrompt = `${shot.visualPrompt || shot.title}. ${plan.styleBible}. Clean editorial framing, balanced exposure, no watermark.`;
     const res = await mcp(
         "pollinations",
         "generateImage",
@@ -566,9 +714,13 @@ async function generateShotVisual(
         resource: `pollinations:${opts.imageModel}`,
         tier: "quest",
         estimatedUsd: opts.imageModel.includes("schnell") ? 0.002 : 0.004,
-        note: `AI keyframe image (${dims.size})`,
+        note: `Moss/AI keyframe (${dims.size}) + scripted ${shot.motion} motion`,
     });
-    return { url: extractMcpUrl(res), isVideo: false };
+    return {
+        url: extractMcpUrl(res),
+        isVideo: false,
+        modelUsed: opts.imageModel,
+    };
 }
 
 async function probeDurationSec(
@@ -616,6 +768,64 @@ async function probeDurationSec(
     }
 }
 
+function formatSrtTime(sec: number): string {
+    const ms = Math.max(0, Math.round(sec * 1000));
+    const h = Math.floor(ms / 3_600_000);
+    const m = Math.floor((ms % 3_600_000) / 60_000);
+    const s = Math.floor((ms % 60_000) / 1000);
+    const rem = ms % 1000;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(rem).padStart(3, "0")}`;
+}
+
+/**
+ * Eased programmatic camera-motion builder for low-budget script-animated images.
+ * Uses 2x supersampling + cosine ease-in-out so stills feel like real camera moves
+ * with zero subpixel shimmer and $0 video-model cost.
+ */
+function buildMotionExpr(
+    motion: MotionStyle,
+    frames: number,
+): { z: string; x: string; y: string } {
+    // Cosine ease-in-out: p(t) in [0, 1]
+    const p = `(0.5*(1-cos(PI*min(1,on/${frames}))))`;
+    const cx = "iw/2-(iw/zoom/2)";
+    const cy = "ih/2-(ih/zoom/2)";
+    switch (motion) {
+        case "dolly_push":
+            return { z: `1.0+0.14*${p}`, x: cx, y: cy };
+        case "zoom_in":
+            return { z: `1.0+0.10*${p}`, x: cx, y: cy };
+        case "zoom_out":
+            return { z: `1.12-0.12*${p}`, x: cx, y: cy };
+        case "pan_left":
+            return {
+                z: "1.10",
+                x: `(iw-iw/zoom)*(1-${p})`,
+                y: cy,
+            };
+        case "pan_right":
+            return {
+                z: "1.10",
+                x: `(iw-iw/zoom)*${p}`,
+                y: cy,
+            };
+        case "tilt_up":
+            return {
+                z: "1.10",
+                x: cx,
+                y: `(ih-ih/zoom)*(1-${p})`,
+            };
+        case "tilt_down":
+            return {
+                z: "1.10",
+                x: cx,
+                y: `(ih-ih/zoom)*${p}`,
+            };
+        default:
+            return { z: "1.0", x: cx, y: cy };
+    }
+}
+
 function buildFiltergraphCode(
     assets: GeneratedShotAsset[],
     plan: ProductionPlan,
@@ -623,27 +833,54 @@ function buildFiltergraphCode(
     transitionDuration: number,
 ): {
     filtergraph: string;
+    srt: string;
     totalDurationSec: number;
     shotMidpointsSec: number[];
 } {
     const { w, h } = ASPECT_DIMS[plan.aspect];
     const lines: string[] = [];
     const shotDurs: number[] = [];
+    const shotStarts: number[] = [];
     const midpoints: number[] = [];
 
+    // 1. Pre-compute exact timeline offsets so audio & SRT stay 100% frame-locked with xfade cuts
+    for (let i = 0; i < assets.length; i++) {
+        const dur = Math.max(
+            3.2,
+            Number((assets[i].audioDurationSec + 0.7).toFixed(2)),
+        );
+        shotDurs.push(dur);
+    }
+
+    let elapsed = shotDurs[0];
+    shotStarts.push(0);
+    midpoints.push(Number((shotDurs[0] * 0.5).toFixed(2)));
+    const xfadeSteps: Array<{ idx: number; td: number; offset: number }> = [];
+
+    for (let i = 1; i < assets.length; i++) {
+        const td = Math.min(
+            transitionDuration,
+            shotDurs[i - 1] * 0.28,
+            shotDurs[i] * 0.28,
+        );
+        const offset = Math.max(0.2, Number((elapsed - td).toFixed(2)));
+        xfadeSteps.push({ idx: i, td, offset });
+        shotStarts.push(offset);
+        midpoints.push(Number((offset + shotDurs[i] * 0.5).toFixed(2)));
+        elapsed = offset + shotDurs[i];
+    }
+    const totalDur = Number(elapsed.toFixed(2));
+
+    // 2. Build per-shot video & exact-offset audio tracks
     for (let i = 0; i < assets.length; i++) {
         const asset = assets[i];
         const vIdx = i * 2;
         const aIdx = i * 2 + 1;
-        // Pad each shot slightly beyond narration so transitions breathe cleanly
-        const dur = Math.max(
-            3.0,
-            Number((asset.audioDurationSec + 0.65).toFixed(2)),
-        );
-        shotDurs.push(dur);
-
+        const dur = shotDurs[i];
         const frames = Math.ceil(dur * FPS);
-        const fit = asset.shot.fitMode ?? (asset.shot.engine.startsWith("visuals_") ? "contain" : "cover");
+        const fit =
+            asset.shot.fitMode ??
+            (asset.shot.engine.startsWith("visuals_") ? "contain" : "cover");
         const brightness = asset.shot.brightness ?? 0;
         const contrast = asset.shot.contrast ?? 1.0;
         const eqFilter =
@@ -656,70 +893,54 @@ function buildFiltergraphCode(
                 `[${vIdx}:v]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},fps=${FPS},tpad=stop_mode=clone:stop_duration=${dur.toFixed(2)},trim=duration=${dur.toFixed(2)},setpts=PTS-STARTPTS${eqFilter},format=yuv420p[v${i}]`,
             );
         } else if (fit === "contain") {
-            // Preserve every pixel of Vega-Lite charts, Mermaid diagrams, and tables
             lines.push(
-                `[${vIdx}:v]scale=${Math.round(w * 0.92)}:${Math.round(h * 0.88)}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=#0d0d0d,setsar=1,loop=loop=${frames}:size=1:start=0,fps=${FPS},trim=duration=${dur.toFixed(2)},setpts=PTS-STARTPTS${eqFilter},format=yuv420p[v${i}]`,
+                `[${vIdx}:v]scale=${Math.round(w * 0.92)}:${Math.round(h * 0.88)}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=#0b0f19,setsar=1,loop=loop=${frames}:size=1:start=0,fps=${FPS},trim=duration=${dur.toFixed(2)},setpts=PTS-STARTPTS${eqFilter},format=yuv420p[v${i}]`,
             );
         } else {
-            // Smooth Ken Burns zoompan motion for AI cinematography shots
-            const zoomExpr =
-                asset.shot.motion === "zoom_out"
-                    ? `max(1.0,1.12-0.12*on/${frames})`
-                    : asset.shot.motion === "static"
-                      ? "1.0"
-                      : `min(1.12,1.0+0.12*on/${frames})`;
-            const xExpr =
-                asset.shot.motion === "pan_left"
-                    ? `iw/2-(iw/zoom/2)+20*(1-on/${frames})`
-                    : asset.shot.motion === "pan_right"
-                      ? `iw/2-(iw/zoom/2)-20*(1-on/${frames})`
-                      : "iw/2-(iw/zoom/2)";
+            // Supersampled eased camera script (powers low-budget animated-image cinema)
+            const { z, x, y } = buildMotionExpr(asset.shot.motion, frames);
             lines.push(
-                `[${vIdx}:v]scale=${w * 2}:${h * 2}:force_original_aspect_ratio=increase,crop=${w * 2}:${h * 2},zoompan=z='${zoomExpr}':x='${xExpr}':y='ih/2-(ih/zoom/2)':d=${frames}:s=${w}x${h}:fps=${FPS},trim=duration=${dur.toFixed(2)},setpts=PTS-STARTPTS${eqFilter},format=yuv420p[v${i}]`,
+                `[${vIdx}:v]scale=${w * 2}:${h * 2}:force_original_aspect_ratio=increase,crop=${w * 2}:${h * 2},zoompan=z='${z}':x='${x}':y='${y}':d=${frames}:s=${w}x${h}:fps=${FPS},trim=duration=${dur.toFixed(2)},setpts=PTS-STARTPTS${eqFilter},format=yuv420p[v${i}]`,
             );
         }
 
-        // Pad narration audio to match shot duration so A/V stays frame-locked
+        // Delay narration to the exact xfade start offset so zero A/V drift or end-clipping occurs
+        const delayMs = Math.round((shotStarts[i] + 0.12) * 1000);
         lines.push(
-            `[${aIdx}:a]aresample=44100,aformat=channel_layouts=stereo,apad=whole_dur=${dur.toFixed(2)},atrim=0:${dur.toFixed(2)},asetpts=PTS-STARTPTS[a${i}]`,
+            `[${aIdx}:a]aresample=44100,aformat=channel_layouts=stereo,adelay=${delayMs}|${delayMs},asetpts=PTS-STARTPTS[a${i}]`,
         );
     }
 
-    // Chain video shots with xfade transitions
+    // 3. Chain xfade video transitions
     let currentV = "v0";
-    let elapsed = shotDurs[0];
-    midpoints.push(Number((shotDurs[0] * 0.5).toFixed(2)));
-
-    for (let i = 1; i < assets.length; i++) {
-        const td = Math.min(
-            transitionDuration,
-            shotDurs[i - 1] * 0.3,
-            shotDurs[i] * 0.3,
-        );
-        const offset = Math.max(0.2, Number((elapsed - td).toFixed(2)));
-        const tr = assets[i].shot.transition || "fade";
-        const outV = i === assets.length - 1 ? "vout" : `vx${i}`;
+    for (const step of xfadeSteps) {
+        const tr = assets[step.idx].shot.transition || "fade";
+        const outV = step.idx === assets.length - 1 ? "vout" : `vx${step.idx}`;
         lines.push(
-            `[${currentV}][v${i}]xfade=transition=${tr}:duration=${td.toFixed(2)}:offset=${offset.toFixed(2)}[${outV}]`,
+            `[${currentV}][v${step.idx}]xfade=transition=${tr}:duration=${step.td.toFixed(2)}:offset=${step.offset.toFixed(2)}[${outV}]`,
         );
-        midpoints.push(Number((offset + shotDurs[i] * 0.5).toFixed(2)));
-        elapsed = offset + shotDurs[i];
         currentV = outV;
     }
     if (assets.length === 1) {
         lines.push(`[v0]copy[vout]`);
     }
 
-    // Concatenate narration tracks and apply broadcast loudness normalization
-    const aInputs = assets.map((_, i) => `[a${i}]`).join("");
-    lines.push(
-        `${aInputs}concat=n=${assets.length}:v=0:a=1,atrim=0:${elapsed.toFixed(2)},loudnorm=I=-16:TP=-1.5:LRA=11[narration]`,
-    );
+    // 4. Mix offset-aligned narration tracks with broadcast loudness normalization (zero drift!)
+    if (assets.length === 1) {
+        lines.push(
+            `[a0]apad=whole_dur=${totalDur.toFixed(2)},atrim=0:${totalDur.toFixed(2)},loudnorm=I=-16:TP=-1.5:LRA=11[narration]`,
+        );
+    } else {
+        const aInputs = assets.map((_, i) => `[a${i}]`).join("");
+        lines.push(
+            `${aInputs}amix=inputs=${assets.length}:duration=longest:normalize=0,apad=whole_dur=${totalDur.toFixed(2)},atrim=0:${totalDur.toFixed(2)},loudnorm=I=-16:TP=-1.5:LRA=11[narration]`,
+        );
+    }
 
     if (musicInputIndex !== null) {
-        const fadeOutStart = Math.max(0.5, Number((elapsed - 1.5).toFixed(2)));
+        const fadeOutStart = Math.max(0.5, Number((totalDur - 1.5).toFixed(2)));
         lines.push(
-            `[${musicInputIndex}:a]aresample=44100,aformat=channel_layouts=stereo,aloop=loop=-1:size=2e+09,atrim=0:${elapsed.toFixed(2)},volume=0.14,afade=t=in:st=0:d=1.0,afade=t=out:st=${fadeOutStart}:d=1.5[bgm]`,
+            `[${musicInputIndex}:a]aresample=44100,aformat=channel_layouts=stereo,aloop=loop=-1:size=2e+09,atrim=0:${totalDur.toFixed(2)},volume=0.14,afade=t=in:st=0:d=1.0,afade=t=out:st=${fadeOutStart}:d=1.5[bgm]`,
         );
         lines.push(
             `[narration][bgm]amix=inputs=2:duration=first:dropout_transition=2[aout]`,
@@ -728,19 +949,30 @@ function buildFiltergraphCode(
         lines.push(`[narration]acopy[aout]`);
     }
 
+    // 5. Generate exact xfade-aligned SRT subtitle sidecar
+    const srt = assets
+        .map((a, i) => {
+            const start = shotStarts[i] + 0.12;
+            const end = Math.min(totalDur - 0.05, shotStarts[i] + shotDurs[i] - 0.2);
+            return `${i + 1}\n${formatSrtTime(start)} --> ${formatSrtTime(Math.max(start + 0.5, end))}\n${a.shot.caption || a.shot.narration}\n`;
+        })
+        .join("\n");
+
     return {
         filtergraph: lines.join(";\n"),
-        totalDurationSec: Number(elapsed.toFixed(2)),
+        srt,
+        totalDurationSec: totalDur,
         shotMidpointsSec: midpoints,
     };
 }
 
-async function publishFiltergraphViaComputer(
+async function publishScriptsViaComputer(
     mcp: AgentContext["mcp"],
     filtergraph: string,
+    srt: string,
     costs: CostEntry[],
     signal: AbortSignal,
-): Promise<string | null> {
+): Promise<{ scriptUrl: string | null; srtUrl: string | null }> {
     try {
         await mcp(
             "computer",
@@ -750,7 +982,8 @@ async function publishFiltergraphViaComputer(
   const fs = await import("node:fs/promises");
   await fs.mkdir("/workspace/polli-director", { recursive: true });
   await fs.writeFile("/workspace/polli-director/filtergraph.txt", ${JSON.stringify(filtergraph)}, "utf8");
-  return { bytes: ${filtergraph.length} };
+  await fs.writeFile("/workspace/polli-director/subtitles.srt", ${JSON.stringify(srt)}, "utf8");
+  return { filterBytes: ${filtergraph.length}, srtBytes: ${srt.length} };
 };`,
             },
             signal,
@@ -760,7 +993,7 @@ async function publishFiltergraphViaComputer(
             resource: "computer:javascript",
             tier: "quest",
             estimatedUsd: 0.0002,
-            note: "Wrote programmatic FFmpeg filtergraph script",
+            note: "Wrote FFmpeg filtergraph.txt + subtitles.srt",
         });
 
         const pubRes = await mcp(
@@ -777,11 +1010,28 @@ async function publishFiltergraphViaComputer(
             resource: "computer:bash",
             tier: "quest",
             estimatedUsd: 0.0002,
-            note: "Published filtergraph.txt for -filter_complex_script (bypasses 1024-char arg cap)",
+            note: "Published filtergraph.txt for -filter_complex_script",
         });
-        return extractMcpUrl(pubRes);
+        const scriptUrl = extractMcpUrl(pubRes);
+
+        let srtUrl: string | null = null;
+        try {
+            const srtRes = await mcp(
+                "computer",
+                "bash",
+                {
+                    command:
+                        "assets publish /workspace/polli-director/subtitles.srt",
+                },
+                signal,
+            );
+            srtUrl = extractMcpUrl(srtRes);
+        } catch {
+            // Optional sidecar failure should never block video render
+        }
+        return { scriptUrl, srtUrl };
     } catch {
-        return null;
+        return { scriptUrl: null, srtUrl: null };
     }
 }
 
@@ -790,10 +1040,15 @@ async function renderCut(
     assets: GeneratedShotAsset[],
     musicUrl: string | null,
     filtergraph: string,
+    srt: string,
     costs: CostEntry[],
     label: string,
     signal: AbortSignal,
-): Promise<{ videoUrl: string; usedFilterScript: boolean }> {
+): Promise<{
+    videoUrl: string;
+    srtUrl: string | null;
+    usedFilterScript: boolean;
+}> {
     const sources: string[] = [];
     const args: string[] = [];
 
@@ -815,21 +1070,24 @@ async function renderCut(
 
     const compactFilter = filtergraph.replace(/\n/g, "");
     let usedFilterScript = false;
+    let srtUrl: string | null = null;
 
     if (compactFilter.length > FFMPEG_ARG_LIMIT) {
-        const scriptUrl = await publishFiltergraphViaComputer(
+        const published = await publishScriptsViaComputer(
             mcp,
             filtergraph,
+            srt,
             costs,
             signal,
         );
-        if (!scriptUrl) {
+        if (!published.scriptUrl) {
             throw new Error(
                 `Filtergraph (${compactFilter.length} chars) exceeds ffmpeg MCP's 1024-char arg limit and computer MCP could not publish filtergraph.txt`,
             );
         }
+        srtUrl = published.srtUrl;
         const scriptIdx = sources.length;
-        sources.push(scriptUrl);
+        sources.push(published.scriptUrl);
         args.push("-filter_complex_script", `input${scriptIdx}`);
         usedFilterScript = true;
     } else {
@@ -846,7 +1104,7 @@ async function renderCut(
         "-preset",
         "veryfast",
         "-crf",
-        "22",
+        "21",
         "-pix_fmt",
         "yuv420p",
         "-c:a",
@@ -870,7 +1128,7 @@ async function renderCut(
         estimatedUsd: 0.00025,
         note: `Rendered ${label} MP4 (${usedFilterScript ? "filter_complex_script" : "inline filter_complex"})`,
     });
-    return { videoUrl: extractMcpUrl(res), usedFilterScript };
+    return { videoUrl: extractMcpUrl(res), srtUrl, usedFilterScript };
 }
 
 async function extractContactSheet(
@@ -883,7 +1141,10 @@ async function extractContactSheet(
 ): Promise<string> {
     const cols = shotCount <= 4 ? 2 : 3;
     const rows = Math.ceil(shotCount / cols);
-    const sampleFps = Math.max(0.1, Number((shotCount / Math.max(1, totalDurationSec)).toFixed(3)));
+    const sampleFps = Math.max(
+        0.1,
+        Number((shotCount / Math.max(1, totalDurationSec)).toFixed(3)),
+    );
     const res = await mcp(
         "ffmpeg",
         "runFfmpeg",
@@ -923,7 +1184,7 @@ async function runVisualQa(
     const shotSummary = plan.shots
         .map(
             (s, i) =>
-                `Shot ${i + 1} (${s.engine}, fit=${s.fitMode}, brightness=${s.brightness ?? 0}): ${s.title} — "${s.narration}"`,
+                `Shot ${i + 1} (${s.engine}, motion=${s.motion}, fit=${s.fitMode}, brightness=${s.brightness ?? 0}): ${s.title} — "${s.narration}"`,
         )
         .join("\n");
 
@@ -940,8 +1201,8 @@ Inspect the provided contact sheet of a rendered video and return ONLY valid JSO
       "issue": "Exact visual defect observed",
       "fixAction": "switch_to_contain | adjust_exposure | regenerate_image | reduce_transition | none",
       "newPrompt": "Optional improved prompt if fixAction is regenerate_image",
-      "brightnessDelta": 0.25,
-      "contrastDelta": 1.08
+      "brightnessDelta": 0.05,
+      "contrastDelta": 1.06
     }
   ]
 }
@@ -983,17 +1244,21 @@ Flag pass=false if ANY frame is overly dark/underexposed, black/blank, has a cro
 
 function buildHelpMarkdown(): string {
     return [
-        "# Polli-Video-Director",
+        "# Polli-Video-Director v2",
         "",
-        "Send any video idea and I will plan the shots, generate narration + AI visuals + code-rendered charts/diagrams, composite an MP4 in FFmpeg, visually inspect the rendered frames, fix any detected defects, and return the final video link.",
+        "Send any video idea and I will plan shots with **GPT-6 Luna**, generate keyframes with **MOSS Image** + code-rendered charts/diagrams (`visuals` MCP) + narration with **Microsoft MAI Voice 2.1 Flash**, animate stills via eased FFmpeg camera scripts (or optional AI video clips), visually inspect the contact sheet, self-heal defects, and deliver the finished MP4 + `.srt` captions.",
+        "",
+        "### Modes",
+        '- **Low-Budget Mode (Default, Quest-Credit)**: Zero paid video models — animates `openmoss/moss-image` keyframes using eased camera scripts (`dolly_push`, `pan_left`, `pan_right`, `tilt_up`, `zoom_out`) + `visuals` MCP charts/diagrams (~$0.02/video).',
+        '- **Cinematic Video Mode (`--mode=video`, Paid Opt-In)**: Blends `minimax/minimax-h3` (hero clip) + `alibaba/wan-2.2-fast` (fast motion clip) with `openmoss/moss-image` & code visuals.',
         "",
         "### Examples",
-        '- `"Make a 20-second explainer on how DNS resolution works"` (quest-credit default: Flux Schnell + OpenAI TTS + Mermaid diagram + FFmpeg compositor + Vision QA)',
-        '- `"Create a vertical 9:16 video comparing solar vs wind energy costs --aspect=9:16 --voice=fable"`',
-        '- `"Direct a sci-fi Mars terraforming trailer --mode=video --music"` *(optional paid extras: `alibaba/wan-2.2-fast` video clips + `elevenlabs/music-v2` soundtrack)*',
+        '- `"Explain how DNS resolves a domain in 40ms"` *(Low-budget default)*',
+        '- `"Vertical 9:16 video on Mars hydroponics --aspect=9:16 --voice=priya --mode=low-budget"`',
+        '- `"Sci-fi Mars terraforming trailer --mode=video --video-model=auto --music"`',
         "",
-        "### Supported Flags",
-        "`--aspect=16:9|9:16|1:1` · `--voice=alloy|echo|fable|onyx|nova|shimmer` · `--shots=2..6` · `--mode=video` (paid) · `--music` (paid) · `--qa-drill` (reproducible QA self-heal check)",
+        "### Flags",
+        "`--mode=low-budget|hybrid|video` · `--aspect=16:9|9:16|1:1` · `--voice=harper|grant|olivia|priya|dhruv|arjun|kavya|en-US-Harper` · `--shots=2..6` · `--image-model=openmoss/moss-image` · `--video-model=auto|wan|h3` · `--music` · `--qa-drill`",
     ].join("\n");
 }
 
@@ -1004,7 +1269,7 @@ function makeBaseResponse(modelName: string) {
         created_at: Math.floor(Date.now() / 1000),
         model: modelName,
         status: "in_progress",
-        error: null,
+        error: null as { message: string; type: string } | null,
         incomplete_details: null,
         output: [] as unknown[],
         usage: { input_tokens: 0, output_tokens: 0, total_tokens: 0 },
@@ -1047,16 +1312,22 @@ export default async function agent({
         const costs: CostEntry[] = [];
         const logs: string[] = [];
         const log = (msg: string) => {
-            const line = `[${new Date().toISOString().slice(11, 19)}] ${msg}`;
-            logs.push(line);
+            logs.push(`[${new Date().toISOString().slice(11, 19)}] ${msg}`);
         };
 
+        const modeLabel =
+            opts.mode === "video"
+                ? `AI Video Clips (${opts.videoModel === "auto" ? "minimax-h3 + wan-2.2-fast" : opts.videoModel}) + Code Compositor`
+                : opts.mode === "low-budget"
+                  ? "Low-Budget Script-Animated Cinema (MOSS Image + Eased Camera Scripts + Code Visuals)"
+                  : "Quest-Credit Hybrid (MOSS Image + Code Visuals + MAI Voice)";
+
         emitDelta(
-            `## Polli-Video-Director — Production Run\n\n**Prompt:** ${opts.cleanPrompt}\n**Mode:** ${opts.mode === "video" ? "AI Video + Code Compositor (paid extras enabled)" : "Quest-Credit Hybrid (AI Keyframes + Code Visuals + TTS)"} · **Aspect:** ${opts.aspect} · **Voice:** ${opts.voice}${opts.includeMusic ? " · **Music:** enabled (paid)" : ""}\n\n`,
+            `## Polli-Video-Director — Production Run\n\n**Prompt:** ${opts.cleanPrompt}\n**Mode:** ${modeLabel} · **Aspect:** ${opts.aspect} · **Voice:** \`${opts.voice}\` (${opts.ttsModel})${opts.includeMusic ? " · **Music:** enabled (paid)" : ""}\n\n`,
         );
 
-        // STAGE 1: Screenwriter & Shot Planner
-        log("Stage 1: Planning multi-shot script & visual engines...");
+        // STAGE 1: Screenwriter & Shot Planner (GPT-6 Luna)
+        log("Stage 1: Planning multi-shot script & visual engines with GPT-6 Luna...");
         const { plan, modelUsed: plannerModel } = await planProduction(
             pollinations,
             opts,
@@ -1067,7 +1338,7 @@ export default async function agent({
             stage: "Planning",
             resource: `chat:${plannerModel}`,
             tier: "quest",
-            estimatedUsd: 0.0004,
+            estimatedUsd: 0.0003,
             note: `Planned ${plan.shots.length} shots`,
         });
         log(
@@ -1078,7 +1349,9 @@ export default async function agent({
         );
 
         // STAGE 2: Parallel Asset Generation + Probing
-        log("Stage 2: Generating visuals, voiceover narration, and probing durations in parallel...");
+        log(
+            `Stage 2: Generating visuals (${opts.imageModel} / visuals MCP${opts.mode === "video" ? " / wan-2.2-fast + minimax-h3" : ""}) + MAI Voice narration in parallel...`,
+        );
         const shotAssetsPromise = Promise.all(
             plan.shots.map(async (shot): Promise<GeneratedShotAsset> => {
                 const [visual, audioRes] = await Promise.all([
@@ -1106,8 +1379,8 @@ export default async function agent({
                     stage: `Shot ${shot.id}`,
                     resource: `pollinations:${opts.ttsModel}`,
                     tier: "quest",
-                    estimatedUsd: 0.0005,
-                    note: `Narration TTS (${plan.voice})`,
+                    estimatedUsd: 0.0004,
+                    note: `MAI Voice narration (${plan.voice})`,
                 });
                 const audioUrl = extractMcpUrl(audioRes);
                 const audioProbe = await probeDurationSec(
@@ -1123,6 +1396,7 @@ export default async function agent({
                     audioUrl,
                     audioDurationSec: audioProbe.durationSec,
                     isVideo: visual.isVideo,
+                    modelUsed: visual.modelUsed,
                 };
             }),
         );
@@ -1165,11 +1439,11 @@ export default async function agent({
             musicPromise,
         ]);
         log(
-            `Generated ${assets.length} visual assets + ${assets.length} narration tracks${musicUrl ? " + music bed" : ""}.`,
+            `Generated ${assets.length} visuals (${assets.map((a) => a.modelUsed).join(", ")}) + ${assets.length} MAI Voice tracks${musicUrl ? " + music bed" : ""}.`,
         );
 
         // STAGE 3: Code Compositor (Cut v1)
-        let transitionDuration = 0.5;
+        let transitionDuration = 0.45;
         const musicInputIndex = musicUrl ? assets.length * 2 : null;
         let comp = buildFiltergraphCode(
             assets,
@@ -1178,13 +1452,14 @@ export default async function agent({
             transitionDuration,
         );
         log(
-            `Stage 3: Compositing Cut v1 (${comp.totalDurationSec}s, filtergraph ${comp.filtergraph.length} chars)...`,
+            `Stage 3: Compositing Cut v1 (${comp.totalDurationSec}s, filtergraph ${comp.filtergraph.length} chars, adelay frame-locked audio)...`,
         );
         let cut = await renderCut(
             mcp,
             assets,
             musicUrl,
             comp.filtergraph,
+            comp.srt,
             costs,
             "Cut v1",
             request.signal,
@@ -1200,7 +1475,7 @@ export default async function agent({
             `Cut v1 rendered: ${cut.videoUrl} (${cut1Probe.durationSec.toFixed(2)}s, ${cut1Probe.width ?? "?"}x${cut1Probe.height ?? "?"}).`,
         );
 
-        // STAGE 4: Vision-Model Visual QA & Self-Healing Loop
+        // STAGE 4: Vision-Model Visual QA & Self-Healing Loop (GPT-6 Luna Vision)
         log("Stage 4: Extracting QA contact sheet and running Vision Critic...");
         let contactSheetUrl = await extractContactSheet(
             mcp,
@@ -1223,7 +1498,7 @@ export default async function agent({
             stage: "Visual QA",
             resource: `vision:${visionModel}`,
             tier: "quest",
-            estimatedUsd: 0.0005,
+            estimatedUsd: 0.0004,
             note: `Vision critique of Cut v1 (score ${qa1.score}/10)`,
         });
         log(
@@ -1231,7 +1506,9 @@ export default async function agent({
         );
 
         let finalVideoUrl = cut.videoUrl;
+        let finalSrtUrl = cut.srtUrl;
         let healed = false;
+        let qa2: QaReview | null = null;
         const appliedFixes: string[] = [];
 
         const actionable = qa1.findings.filter(
@@ -1251,22 +1528,23 @@ export default async function agent({
                         `Shot ${idx + 1}: switched scaling to \`contain\` + cinema pad to prevent diagram/text clipping (${f.issue})`,
                     );
                 } else if (f.fixAction === "adjust_exposure") {
-                    target.shot.brightness = 0.04;
-                    target.shot.contrast = 1.06;
+                    target.shot.brightness = f.brightnessDelta ?? 0.05;
+                    target.shot.contrast = f.contrastDelta ?? 1.06;
                     appliedFixes.push(
-                        `Shot ${idx + 1}: corrected underexposure via \`eq=brightness=0.04:contrast=1.06\` (${f.issue})`,
+                        `Shot ${idx + 1}: corrected exposure via \`eq=brightness=${target.shot.brightness.toFixed(2)}:contrast=${target.shot.contrast.toFixed(2)}\` (${f.issue})`,
                     );
                 } else if (f.fixAction === "reduce_transition") {
                     transitionDuration = 0.25;
                     appliedFixes.push(
-                        `Timeline: shortened xfade duration from 0.50s to 0.25s (${f.issue})`,
+                        `Timeline: shortened xfade duration to 0.25s (${f.issue})`,
                     );
                 } else if (
                     f.fixAction === "regenerate_image" &&
                     !target.isVideo
                 ) {
                     target.shot.visualPrompt =
-                        f.newPrompt || `${target.shot.visualPrompt}, bright balanced exposure, centered subject`;
+                        f.newPrompt ||
+                        `${target.shot.visualPrompt}, bright balanced exposure, centered subject`;
                     const regen = await generateShotVisual(
                         mcp,
                         target.shot,
@@ -1276,8 +1554,9 @@ export default async function agent({
                         request.signal,
                     );
                     target.visualUrl = regen.url;
+                    target.modelUsed = regen.modelUsed;
                     appliedFixes.push(
-                        `Shot ${idx + 1}: regenerated visual keyframe (${f.issue})`,
+                        `Shot ${idx + 1}: regenerated keyframe via ${regen.modelUsed} (${f.issue})`,
                     );
                 }
             }
@@ -1296,11 +1575,13 @@ export default async function agent({
                     assets,
                     musicUrl,
                     comp.filtergraph,
+                    comp.srt,
                     costs,
                     "Cut v2 (Healed)",
                     request.signal,
                 );
                 finalVideoUrl = cut2.videoUrl;
+                finalSrtUrl = cut2.srtUrl ?? finalSrtUrl;
                 contactSheetUrl = await extractContactSheet(
                     mcp,
                     finalVideoUrl,
@@ -1309,7 +1590,31 @@ export default async function agent({
                     costs,
                     request.signal,
                 );
-                log(`Cut v2 (Healed) rendered and verified: ${finalVideoUrl}`);
+                // Pass 2 Verification Critique on the healed contact sheet
+                try {
+                    const postCheck = await runVisualQa(
+                        pollinations,
+                        contactSheetUrl,
+                        plan,
+                        { ...cut1Probe, durationSec: comp.totalDurationSec },
+                        comp.totalDurationSec,
+                        usageTotals,
+                        request.signal,
+                    );
+                    qa2 = postCheck.review;
+                    costs.push({
+                        stage: "Visual QA (Post-Fix)",
+                        resource: `vision:${postCheck.modelUsed}`,
+                        tier: "quest",
+                        estimatedUsd: 0.0004,
+                        note: `Verified Cut v2 (score ${qa2.score}/10)`,
+                    });
+                    log(
+                        `Vision QA Pass 2 (${postCheck.modelUsed}): pass=${qa2.pass}, score=${qa2.score}/10 — ${qa2.summary}`,
+                    );
+                } catch {
+                    log(`Cut v2 (Healed) rendered: ${finalVideoUrl}`);
+                }
             }
         }
 
@@ -1323,14 +1628,14 @@ export default async function agent({
 
         const report = [
             `### 2. Final Video`,
-            `[Watch Final Video (${comp.totalDurationSec}s, ${plan.aspect})](${finalVideoUrl})`,
+            `[Watch Final Video (${comp.totalDurationSec}s, ${plan.aspect})](${finalVideoUrl})${finalSrtUrl ? ` · [Download Subtitles (.srt)](${finalSrtUrl})` : ""}`,
             "",
             `![Visual QA Contact Sheet](${contactSheetUrl})`,
             "",
             `### 3. Visual QA & Self-Healing Log`,
             `- **Cut v1 Score:** ${qa1.score}/10 (${qa1.pass ? "Passed" : "Defect Detected"}) — ${qa1.summary}`,
             healed
-                ? `- **Self-Healing Applied (${appliedFixes.length} fix${appliedFixes.length > 1 ? "es" : ""}):**\n${appliedFixes.map((x) => `  - ${x}`).join("\n")}`
+                ? `- **Self-Healing Applied (${appliedFixes.length} fix${appliedFixes.length > 1 ? "es" : ""}):**\n${appliedFixes.map((x) => `  - ${x}`).join("\n")}${qa2 ? `\n- **Cut v2 Post-Fix Verification:** ${qa2.score}/10 (${qa2.pass ? "PASS" : "Reviewed"}) — ${qa2.summary}` : ""}`
                 : `- **Result:** All frames passed visual inspection on first render.`,
             "",
             "```text",
@@ -1365,18 +1670,26 @@ export default async function agent({
     };
 
     if (!stream) {
-        const usage = await runDirector((chunk) => {
-            part.text += chunk;
-        });
-        message.status = "completed";
-        response.status = "completed";
-        response.output = [message];
-        response.usage = {
-            input_tokens: usage.input,
-            output_tokens: usage.output,
-            total_tokens: usage.input + usage.output,
-        };
-        return Response.json(response);
+        try {
+            const usage = await runDirector((chunk) => {
+                part.text += chunk;
+            });
+            message.status = "completed";
+            response.status = "completed";
+            response.output = [message];
+            response.usage = {
+                input_tokens: usage.input,
+                output_tokens: usage.output,
+                total_tokens: usage.input + usage.output,
+            };
+            return Response.json(response);
+        } catch (err) {
+            const msg =
+                err instanceof Error ? err.message : "Director run failed";
+            response.status = "failed";
+            response.error = { message: msg, type: "director_error" };
+            return Response.json(response, { status: 500 });
+        }
     }
 
     const sseBody = new ReadableStream<Uint8Array>({

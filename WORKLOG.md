@@ -1,22 +1,16 @@
 # Engineering Worklog
 
-## 2026-12-14 — Research, Build, Visual QA & Verification
+## 2026-12-14 — v1 Research & Build
+- Audited Pollinations Quest `#22497`, `BUILD_YOUR_OWN_AGENT.md`, live `/models` & `/mcp`, and production runtime source (`enter.pollinations.ai` & `apps/mcp/*`).
+- Vendored 4 unchanged upstream skills (`polli`, `hyperframes`, `ffmpeg-skill`, `manim-composer`) with licenses and SHA-256 hashes.
+- Wrote `PROBLEMS_REPORT.md` documenting 8 verified hosted-platform limitations.
 
-1. **Deep Platform Research**:
-   - Read Pollinations Quest `#22497`, `BUILD_YOUR_OWN_AGENT.md`, live `polli` `SKILL.md`, live `/mcp`, `/text/models`, `/image/models`, and `/audio/models`.
-   - Audited Pollinations production runtime source (`enter.pollinations.ai/src/services/code-agent*.{ts,js}`, `apps/mcp/ffmpeg/{worker.js,Dockerfile,ffmpeg.js}`, `apps/mcp/visuals/worker.js`, `apps/mcp/computer/src/server.ts`, `packages/mcp/src/server.js`).
-   - Identified 8 concrete hosted-platform constraints (1,024-char `ffmpeg` arg cap, zero fonts in `ffmpeg` Alpine image, 16-call `mcp.tools()` cap, 64 KiB `agent.ts` limit, etc.) and documented all with repros and fixes in `PROBLEMS_REPORT.md`.
-
-2. **Upstream Skills Vendoring (Unchanged)**:
-   - Vendored `polli` (MIT), `heygen-com/hyperframes` (Apache-2.0), `kajisho5/ffmpeg-skill` (MIT), and `adithya-s-k/manim_skill` (MIT) byte-for-byte unchanged with `LICENSE` files and SHA-256 verification hashes in `CREDITS.md`.
-
-3. **Hosted Code Agent (`agent.ts`)**:
-   - Implemented 5-stage CodeAct director pipeline (`51,508` bytes, safely under the `65,536`-byte Cloudflare Worker cap).
-   - Added `sucrase` test harness (`tests/agent.test.mjs`) matching `code-agent.ts:137-140` (`{ transforms: ["typescript"], disableESTransforms: true }`) covering greeting short-circuit, quest-credit hybrid pipeline + `-filter_complex_script` + Vision QA self-healing, optional paid video clip + music SSE streaming, and upstream skill integrity.
-   - All **5/5 tests passing** (`npm test`, 512ms).
-
-4. **Local Code Compositor (`skills/polli-video-director/scripts/director.mjs`) & Two Demo Videos**:
-   - Built deterministic SVG/HTML (`cairosvg`) + FFmpeg + `polli` CLI compositor with automated `signalstats` YAVG luminance telemetry, duration drift check, contact sheet extraction, and self-healing loop.
-   - Rendered **Prompt 1** (*How DNS Resolves a Domain in 40 Milliseconds*, 4 shots, `1280x720`, `30fps`, `20.47s`) with `--qa-drill`: QA caught Shot 1 underexposure (`YAVG=1.2 < 26.0`), patched exposure (`eq=brightness=0.05:contrast=1.06`), re-rendered `final.mp4`, and verified `YAVG=47.7 (PASS)`.
-   - Rendered **Prompt 2** (*Inside a Mars Hydroponic Greenhouse in 2045*, 4 shots, `1280x720`, `30fps`, `20.67s`): passed all QA checks on Cut v1 (`YAVG` 39.5–46.0).
-   - Visually inspected contact sheets, fixed SVG chart/diagram label overlap, re-rendered both demos, and confirmed crisp zero-overlap frames.
+## 2026-12-14 — v2 Quality Upgrade, Model Stack Alignment & Deep Bug Audit
+- **Live Model Verification**: Queried `gen.pollinations.ai/{image,text,audio}/models` and upgraded both `agent.ts` and `director.mjs` to exact live IDs:
+  - LLM + Vision QA: `openai/gpt-6-luna` (quest-credit, vision-capable)
+  - Image keyframes: `openmoss/moss-image` (quest-credit, `$0.004/img`)
+  - Narration TTS: `microsoft/mai-voice-2.1-flash` (quest-credit, 23 languages, friendly voice aliases)
+  - Optional paid AI video clips: dual routing via `minimax/minimax-h3` (hero shot) + `alibaba/wan-2.2-fast` (fast motion shot)
+- **Low-Budget Script-Animation Mode (Default)**: Added supersampled 2× cosine-eased FFmpeg camera scripts (`dolly_push`, `zoom_in`, `zoom_out`, `pan_left`, `pan_right`, `tilt_up`, `tilt_down`) so stills animate smoothly at `$0` video-model cost.
+- **Bug Fixes**: Fixed `xfade` audio drift via `adelay` + `amix`, added Pass-2 Vision QA verification on Cut v2, added `.srt` sidecar publishing in `agent.ts`, fixed `visuals` fallback `fitMode`, wrapped non-streaming errors cleanly, fixed `--with-video` CLI parsing, upgraded SVG frames to studio glass/grid aesthetic, and replaced raw offline sine audio with warm low-passed chord pads.
+- **Verification**: All **6/6 tests** pass (`npm test`), `agent.ts` is `63,690` bytes (`< 65,536`), and both regenerated demos (`27.53s` DNS + `28.47s` Mars) passed visual inspection with zero text overlap and verified QA self-healing (`YAVG 1.1 -> 47.9`).

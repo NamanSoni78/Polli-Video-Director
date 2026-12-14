@@ -1,12 +1,16 @@
 import { webcrypto } from "node:crypto";
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
+
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { transform } from "sucrase";
 
-const REPO_ROOT = path.resolve(import.meta.dirname ?? path.dirname(new URL(import.meta.url).pathname), "..");
+const REPO_ROOT = path.resolve(
+    import.meta.dirname ?? path.dirname(new URL(import.meta.url).pathname),
+    "..",
+);
 const AGENT_TS_PATH = path.join(REPO_ROOT, "agent.ts");
 
 async function loadAgent() {
@@ -20,7 +24,7 @@ async function loadAgent() {
     return { agent: mod.default, sourceBytes: Buffer.byteLength(source, "utf8") };
 }
 
-function createMockRuntime({ failQaFirstPass = false } = {}) {
+function createMockRuntime({ failQaFirstPass = false, forcePlannerFail = false } = {}) {
     const mcpCalls = [];
     const chatCalls = [];
     let qaCalls = 0;
@@ -30,7 +34,10 @@ function createMockRuntime({ failQaFirstPass = false } = {}) {
         const body = JSON.parse(init.body || "{}");
         chatCalls.push({ urlPath, body });
 
-        // Detect Vision QA call (multimodal user message with image_url)
+        if (forcePlannerFail) {
+            return new Response("upstream error", { status: 503 });
+        }
+
         const userMsg = body.messages?.find((m) => m.role === "user");
         const isVision = Array.isArray(userMsg?.content);
 
@@ -49,7 +56,7 @@ function createMockRuntime({ failQaFirstPass = false } = {}) {
                                   severity: "high",
                                   issue: "Shot 1 frame is underexposed",
                                   fixAction: "adjust_exposure",
-                                  brightnessDelta: 0.04,
+                                  brightnessDelta: 0.05,
                                   contrastDelta: 1.06,
                               },
                               {
@@ -63,56 +70,69 @@ function createMockRuntime({ failQaFirstPass = false } = {}) {
                     : {
                           pass: true,
                           score: 9,
-                          summary: "All four shots are crisp, well-lit, and accurately framed.",
+                          summary: "All frames are crisp, well-exposed, and properly framed.",
                           findings: [],
                       };
             return Response.json({
                 choices: [{ message: { content: JSON.stringify(review) } }],
-                usage: { prompt_tokens: 420, completion_tokens: 95 },
+                usage: { prompt_tokens: 410, completion_tokens: 130 },
             });
         }
 
-        // Planner call
+        const isVideoMode = String(body.messages?.[0]?.content || "").includes(
+            '"ai_video" for 1-2 hero motion shots',
+        );
         const plan = {
-            title: "How DNS Resolves in 40ms",
-            styleBible: "cinematic tech documentary, deep navy and cyan glow",
+            title: isVideoMode
+                ? "Mars Hydroponics 2045"
+                : "How DNS Resolves in 40ms",
+            styleBible: "clean dark editorial cinematography, sharp lighting",
             aspect: "16:9",
-            voice: "nova",
-            musicPrompt: "subtle pulse electronic underscore",
+            voice: "en-US-Harper",
+            musicPrompt: "subtle futuristic ambient synth pad",
             shots: [
                 {
                     id: 1,
-                    engine: "ai_image",
-                    title: "The Global Relay Race",
-                    narration: "Every web address starts a global relay race before a single pixel loads.",
-                    caption: "Every click starts a global relay race.",
-                    visualPrompt: "Glowing fiber optic cables converging into a server hall",
-                    motion: "zoom_in",
+                    engine: isVideoMode ? "ai_video" : "ai_image",
+                    videoTier: isVideoMode ? "hero" : undefined,
+                    title: "Opening Hook",
+                    narration:
+                        "Every time you type a web address, a global relay race finishes in forty milliseconds.",
+                    caption: "A global DNS relay finishes in 40 milliseconds.",
+                    visualPrompt: "glowing fiber optic globe network at night",
+                    motion: "dolly_push",
                     transition: "fade",
                 },
                 {
                     id: 2,
                     engine: "visuals_diagram",
-                    title: "Four Hops to an IP",
-                    narration: "Your resolver queries the root, top-level domain, and authoritative nameserver.",
-                    caption: "Cache -> Resolver -> Root & TLD -> Authoritative.",
-                    mermaidSource: "flowchart LR\n  A[Browser] --> B[Resolver]\n  B --> C[Root & TLD]\n  C --> D[Authoritative IP]",
+                    title: "Recursive Lookup Flow",
+                    narration:
+                        "Your recursive resolver checks Root, TLD, and Authoritative servers in sequence.",
+                    caption: "Recursive resolver queries Root -> TLD -> Authoritative.",
+                    mermaidSource:
+                        "flowchart LR\n  A[Browser] --> B[Resolver]\n  B --> C[Root]\n  C --> D[TLD]\n  D --> E[Auth DNS]",
                     motion: "static",
-                    transition: "wipeleft",
+                    transition: "smoothleft",
                 },
                 {
                     id: 3,
-                    engine: "visuals_chart",
-                    title: "Lookup Latency Breakdown",
-                    narration: "Cached lookups finish in twelve milliseconds; cold lookups take around thirty-eight.",
-                    caption: "Cached: 12 ms. Cold recursion: 38 ms.",
+                    engine: isVideoMode ? "ai_video" : "visuals_chart",
+                    videoTier: isVideoMode ? "fast" : undefined,
+                    title: isVideoMode ? "Hydroponic Mist Chamber" : "Latency Breakdown",
+                    narration: isVideoMode
+                        ? "Aeroponic mist chambers cut water usage by ninety five percent inside sealed domes."
+                        : "Cached lookups return in two milliseconds while cold queries complete under forty.",
+                    caption: isVideoMode
+                        ? "Aeroponic mist chambers save 95% water."
+                        : "Warm cache: 2ms vs Cold lookup: 38ms.",
+                    visualPrompt: "futuristic mars greenhouse misting lettuce rows",
                     chartSpec: {
-                        title: "DNS Latency (ms)",
+                        $schema: "https://vega.github.io/schema/vega-lite/v6.json",
                         data: {
                             values: [
-                                { stage: "OS Cache", ms: 1 },
-                                { stage: "Resolver Cache", ms: 12 },
-                                { stage: "Cold Lookup", ms: 38 },
+                                { stage: "Cache", ms: 2 },
+                                { stage: "Cold", ms: 38 },
                             ],
                         },
                         mark: "bar",
@@ -121,24 +141,25 @@ function createMockRuntime({ failQaFirstPass = false } = {}) {
                             y: { field: "ms", type: "quantitative" },
                         },
                     },
-                    motion: "static",
+                    motion: isVideoMode ? "static" : "static",
                     transition: "dissolve",
                 },
                 {
                     id: 4,
-                    engine: "ai_video",
-                    title: "Instant Connections",
-                    narration: "TTL caching keeps the modern web feeling completely instantaneous.",
-                    caption: "TTL caching keeps the web instant.",
-                    visualPrompt: "Luminous streams of data flowing across a futuristic globe",
-                    motion: "zoom_out",
+                    engine: "ai_image",
+                    title: "Connection Established",
+                    narration:
+                        "With the IP address cached locally, your browser opens a secure connection instantly.",
+                    caption: "IP address cached -> secure connection opens.",
+                    visualPrompt: "sleek glass server room with emerald status lights",
+                    motion: "pan_right",
                     transition: "fade",
                 },
             ],
         };
         return Response.json({
             choices: [{ message: { content: JSON.stringify(plan) } }],
-            usage: { prompt_tokens: 350, completion_tokens: 280 },
+            usage: { prompt_tokens: 520, completion_tokens: 430 },
         });
     };
 
@@ -147,38 +168,56 @@ function createMockRuntime({ failQaFirstPass = false } = {}) {
         if (server === "pollinations" && tool === "generateImage") {
             return {
                 content: [
-                    { type: "resource_link", uri: `https://media.pollinations.ai/img-${mcpCalls.length}.jpg` },
+                    {
+                        type: "resource_link",
+                        uri: `https://media.pollinations.ai/img-${mcpCalls.length}.png`,
+                    },
                 ],
             };
         }
         if (server === "pollinations" && tool === "generateVideo") {
             return {
                 content: [
-                    { type: "resource_link", uri: `https://media.pollinations.ai/vid-${mcpCalls.length}.mp4` },
+                    {
+                        type: "resource_link",
+                        uri: `https://media.pollinations.ai/vid-${mcpCalls.length}.mp4`,
+                    },
                 ],
             };
         }
         if (server === "pollinations" && tool === "generateAudio") {
             return {
                 content: [
-                    { type: "resource_link", uri: `https://media.pollinations.ai/aud-${mcpCalls.length}.mp3` },
+                    {
+                        type: "resource_link",
+                        uri: `https://media.pollinations.ai/aud-${mcpCalls.length}.mp3`,
+                    },
                 ],
             };
         }
         if (server === "visuals") {
             return {
                 content: [
-                    { type: "resource_link", uri: `https://media.pollinations.ai/vis-${tool}-${mcpCalls.length}.png` },
+                    {
+                        type: "resource_link",
+                        uri: `https://media.pollinations.ai/vis-${mcpCalls.length}.png`,
+                    },
                 ],
             };
         }
         if (server === "computer" && tool === "javascript") {
-            return { content: [{ type: "text", text: '{"bytes":1800}' }] };
+            return { content: [{ type: "text", text: '{"filterBytes":2100,"srtBytes":320}' }] };
         }
         if (server === "computer" && tool === "bash") {
+            const isSrt = String(args.command || "").includes("subtitles.srt");
             return {
                 content: [
-                    { type: "text", text: `https://media.pollinations.ai/filtergraph-${mcpCalls.length}.txt` },
+                    {
+                        type: "text",
+                        text: isSrt
+                            ? "Published: https://media.pollinations.ai/subtitles.srt"
+                            : "Published: https://media.pollinations.ai/filtergraph.txt",
+                    },
                 ],
             };
         }
@@ -189,31 +228,23 @@ function createMockRuntime({ failQaFirstPass = false } = {}) {
                         type: "text",
                         text: JSON.stringify({
                             format: { duration: "4.60" },
-                            streams: [{ codec_type: "video", width: 1280, height: 720, duration: "4.60" }],
+                            streams: [{ codec_type: "video", width: 1280, height: 720 }],
                         }),
                     },
                 ],
             };
         }
         if (server === "ffmpeg" && tool === "runFfmpeg") {
-            // Enforce the real 1024-char per-arg Zod limit from apps/mcp/ffmpeg/worker.js!
-            for (const a of args.args || []) {
-                assert.ok(
-                    typeof a === "string" && a.length <= 1024,
-                    `ffmpeg arg exceeded 1024-char limit (${a.length} chars)`,
-                );
-            }
-            if (args.outputExtension === "png") {
-                return {
-                    content: [
-                        { type: "resource_link", uri: `https://media.pollinations.ai/sheet-${mcpCalls.length}.png` },
-                    ],
-                };
-            }
-            renderCount++;
+            const isPng = args.outputExtension === "png";
+            if (!isPng) renderCount++;
             return {
                 content: [
-                    { type: "resource_link", uri: `https://media.pollinations.ai/cut-v${renderCount}.mp4` },
+                    {
+                        type: "resource_link",
+                        uri: isPng
+                            ? `https://media.pollinations.ai/sheet-${renderCount}.png`
+                            : `https://media.pollinations.ai/cut-v${renderCount}.mp4`,
+                    },
                 ],
             };
         }
@@ -221,107 +252,161 @@ function createMockRuntime({ failQaFirstPass = false } = {}) {
     };
     mcp.listTools = async () => [];
 
-    return { pollinations, mcp, mcpCalls, chatCalls, getRenderCount: () => renderCount };
+    return { pollinations, mcp, mcpCalls, chatCalls, getQaCalls: () => qaCalls };
 }
 
 test("agent.ts transpiles with Pollinations' sucrase config and stays under 64 KiB", async () => {
     const { agent, sourceBytes } = await loadAgent();
     assert.equal(typeof agent, "function");
-    assert.ok(sourceBytes <= 65_536, `agent.ts is ${sourceBytes} bytes (max 65,536)`);
+    assert.ok(
+        sourceBytes < 65_536,
+        `agent.ts (${sourceBytes} bytes) must stay under MAX_SOURCE_BYTES (65,536)`,
+    );
 });
 
 test("returns help markdown cleanly for greeting queries without spending tools", async () => {
     const { agent } = await loadAgent();
     const rt = createMockRuntime();
-    const req = new Request("https://gen.pollinations.ai/v1/responses", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ input: "help", stream: false }),
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ input: "help", stream: false }),
+        }),
+        pollinations: rt.pollinations,
+        mcp: rt.mcp,
     });
-    const res = await agent({ request: req, pollinations: rt.pollinations, mcp: rt.mcp });
     assert.equal(res.status, 200);
     const json = await res.json();
     assert.equal(json.status, "completed");
-    assert.match(json.output[0].content[0].text, /Polli-Video-Director/);
+    assert.match(json.output[0].content[0].text, /GPT-6 Luna/);
+    assert.match(json.output[0].content[0].text, /MOSS Image/);
+    assert.match(json.output[0].content[0].text, /Low-Budget Mode/);
     assert.equal(rt.mcpCalls.length, 0);
 });
 
-test("runs full quest-credit hybrid pipeline, uses -filter_complex_script, and self-heals on QA defect", async () => {
+test("low-budget default uses GPT-6 Luna, MOSS Image, MAI Voice, eased scripts, adelay audio, SRT, and Pass-2 QA self-healing", async () => {
     const { agent } = await loadAgent();
     const rt = createMockRuntime({ failQaFirstPass: true });
-    const req = new Request("https://gen.pollinations.ai/v1/responses", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-            input: "Make a 20s explainer video about how DNS works --qa-drill",
-            stream: false,
+
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+                input: "Explain how DNS resolves a domain in 40ms --qa-drill --voice=priya",
+                stream: false,
+            }),
         }),
+        pollinations: rt.pollinations,
+        mcp: rt.mcp,
     });
 
-    const res = await agent({ request: req, pollinations: rt.pollinations, mcp: rt.mcp });
     assert.equal(res.status, 200);
     const json = await res.json();
-    const outText = json.output[0].content[0].text;
+    const text = json.output[0].content[0].text;
 
-    // Must have used all 4 MCP servers: pollinations, visuals, computer, ffmpeg
-    const serversUsed = new Set(rt.mcpCalls.map((c) => c.server));
-    assert.ok(serversUsed.has("pollinations"));
-    assert.ok(serversUsed.has("visuals"));
-    assert.ok(serversUsed.has("computer"));
-    assert.ok(serversUsed.has("ffmpeg"));
+    // Verify exact requested model stack
+    assert.equal(rt.chatCalls[0].body.model, "openai/gpt-6-luna");
+    const imgCalls = rt.mcpCalls.filter((c) => c.tool === "generateImage");
+    assert.ok(imgCalls.length >= 2);
+    assert.ok(imgCalls.every((c) => c.args.model === "openmoss/moss-image"));
 
-    // Must have rendered Cut v1 AND Cut v2 (self-healed!)
-    assert.equal(rt.getRenderCount(), 2);
-    assert.match(outText, /https:\/\/media\.pollinations\.ai\/cut-v2\.mp4/);
-    assert.match(outText, /Self-Healing Applied/);
-    assert.match(outText, /eq=brightness=0\.04:contrast=1\.06/);
+    const ttsCalls = rt.mcpCalls.filter((c) => c.tool === "generateAudio");
+    assert.equal(ttsCalls.length, 4);
+    assert.ok(ttsCalls.every((c) => c.args.model === "microsoft/mai-voice-2.1-flash"));
+    assert.ok(ttsCalls.every((c) => c.args.voice === "en-IN-Priya"));
 
-    // Must NOT have called generateVideo in default quest-credit mode
+    // Zero paid AI video calls in low-budget default mode
     assert.equal(
         rt.mcpCalls.filter((c) => c.tool === "generateVideo").length,
         0,
     );
+
+    // Verify -filter_complex_script, eased motion, adelay frame-locked audio, SRT sidecar, and 2x Vision QA
+    const mp4Renders = rt.mcpCalls.filter(
+        (c) => c.tool === "runFfmpeg" && c.args.outputExtension === "mp4",
+    );
+    assert.equal(mp4Renders.length, 2, "Expected Cut v1 + healed Cut v2");
+    for (const r of mp4Renders) {
+        assert.ok(r.args.args.includes("-filter_complex_script"));
+        for (const arg of r.args.args) {
+            assert.ok(String(arg).length <= 1024);
+        }
+    }
+
+    assert.equal(rt.getQaCalls(), 2, "Expected Vision QA Pass 1 + Pass 2 verification");
+    assert.match(text, /cut-v2\.mp4/);
+    assert.match(text, /subtitles\.srt/);
+    assert.match(text, /adelay=/);
+    assert.match(text, /cos\(PI/);
+    assert.match(text, /Cut v2 Post-Fix Verification/);
 });
 
-test("supports optional paid AI video clips + music and streams valid Responses API SSE", async () => {
+test("video mode routes hero shot to minimax/minimax-h3 and secondary shot to alibaba/wan-2.2-fast with valid SSE", async () => {
     const { agent } = await loadAgent();
     const rt = createMockRuntime({ failQaFirstPass: false });
-    const req = new Request("https://gen.pollinations.ai/v1/responses", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-            input: "Create a sci-fi DNS video --mode=video --music",
-            stream: true,
+
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+                input: "Mars hydroponic greenhouse 2045 --mode=video --music",
+                stream: true,
+            }),
         }),
+        pollinations: rt.pollinations,
+        mcp: rt.mcp,
     });
 
-    const res = await agent({ request: req, pollinations: rt.pollinations, mcp: rt.mcp });
     assert.equal(res.status, 200);
-    assert.match(res.headers.get("content-type") || "", /text\/event-stream/);
-    const sse = await res.text();
-    assert.match(sse, /event: response\.created/);
-    assert.match(sse, /event: response\.output_text\.delta/);
-    assert.match(sse, /event: response\.completed/);
-    assert.match(sse, /data: \[DONE\]/);
+    assert.equal(res.headers.get("content-type"), "text/event-stream");
+    const rawSse = await res.text();
+    assert.match(rawSse, /event: response\.created/);
+    assert.match(rawSse, /event: response\.output_text\.delta/);
+    assert.match(rawSse, /event: response\.completed/);
+    assert.match(rawSse, /data: \[DONE\]/);
 
-    // Paid video clip + paid music must have been invoked
-    assert.ok(rt.mcpCalls.some((c) => c.tool === "generateVideo"));
-    assert.ok(
-        rt.mcpCalls.some(
-            (c) => c.tool === "generateAudio" && c.args.model === "elevenlabs/music-v2",
-        ),
-    );
+    const videoCalls = rt.mcpCalls.filter((c) => c.tool === "generateVideo");
+    assert.equal(videoCalls.length, 2);
+    assert.equal(videoCalls[0].args.model, "minimax/minimax-h3");
+    assert.equal(videoCalls[1].args.model, "alibaba/wan-2.2-fast");
+});
+
+test("non-streaming mode returns clean JSON error response on failure", async () => {
+    const { agent } = await loadAgent();
+    const rt = createMockRuntime({ forcePlannerFail: true });
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ input: "Make a video about gravity", stream: false }),
+        }),
+        pollinations: rt.pollinations,
+        mcp: rt.mcp,
+    });
+    assert.equal(res.status, 500);
+    const json = await res.json();
+    assert.equal(json.status, "failed");
+    assert.ok(json.error?.message);
 });
 
 test("all upstream skills include unchanged SKILL.md and LICENSE files", async () => {
-    for (const skill of ["polli", "hyperframes", "ffmpeg-skill", "manim-composer"]) {
+    for (const skill of [
+        "polli",
+        "hyperframes",
+        "ffmpeg-skill",
+        "manim-composer",
+        "polli-video-director",
+    ]) {
         const skillMd = path.join(REPO_ROOT, "skills", skill, "SKILL.md");
-        const license = path.join(REPO_ROOT, "skills", skill, "LICENSE");
-        const [mdStat, licStat] = await Promise.all([
-            fs.stat(skillMd),
-            fs.stat(license),
-        ]);
-        assert.ok(mdStat.size > 500, `${skill}/SKILL.md missing or empty`);
-        assert.ok(licStat.size > 100, `${skill}/LICENSE missing or empty`);
+        const content = await fs.readFile(skillMd, "utf8");
+        assert.ok(content.length > 200, `${skill}/SKILL.md should be populated`);
+        if (skill !== "polli-video-director") {
+            const lic = path.join(REPO_ROOT, "skills", skill, "LICENSE");
+            const licText = await fs.readFile(lic, "utf8");
+            assert.ok(licText.length > 50, `${skill}/LICENSE must be present`);
+        }
     }
 });

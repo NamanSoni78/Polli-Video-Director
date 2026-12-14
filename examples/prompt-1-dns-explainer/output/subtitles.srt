@@ -1,15 +1,15 @@
 1
-00:00:00,100 --> 00:00:05,440
+00:00:00,100 --> 00:00:06,950
 Every web address triggers a global relay race.
 
 2
-00:00:05,290 --> 00:00:10,790
+00:00:06,780 --> 00:00:14,930
 Cache → Recursive Resolver → Root & TLD → Authoritative IP.
 
 3
-00:00:10,640 --> 00:00:15,670
+00:00:14,760 --> 00:00:21,290
 Cached lookups: ~12 ms. Full cold recursion: ~38 ms.
 
 4
-00:00:15,520 --> 00:00:20,320
+00:00:21,120 --> 00:00:27,340
 TTL caching keeps the web feeling instant.

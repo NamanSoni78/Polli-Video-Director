@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 /**
- * Polli-Video-Director — Local Programmatic Video Compositor & Visual QA Engine
+ * Polli-Video-Director v2 — Local Programmatic Video Compositor & Visual QA Engine
  *
  * Bridges:
- *  - `polli` CLI (Pollinations quest-credit images & TTS + optional paid video/music + Vision QA)
- *  - HyperFrames-style HTML/CSS/SVG code-rendered motion cards (SVG -> cairosvg or headless Chromium)
- *  - FFmpeg multi-shot xfade compositing, Ken Burns motion, SRT captions, and loudnorm
- *  - Code2Video-inspired Visual QA & Self-Healing Loop (signalstats + blackdetect + Vision LLM)
+ *  - `polli` CLI (GPT-6 Luna + MOSS Image + Microsoft MAI Voice 2.1 Flash + optional Wan 2.2 Fast / MiniMax H3)
+ *  - Low-Budget Mode (default): animates still images via supersampled eased FFmpeg camera scripts ($0 video cost)
+ *  - HyperFrames-style SVG/HTML studio motion cards (vector SVG -> cairosvg)
+ *  - Frame-locked FFmpeg compositing (adelay + amix + xfade + loudnorm + SRT captions)
+ *  - Code2Video-inspired Visual QA & Self-Healing Loop (signalstats YAVG + duration drift + Vision LLM)
  *
- * Zero npm dependencies (Node.js 18+ stdlib + ffmpeg/ffprobe + cairosvg/chromium + optional polli CLI).
+ * Zero npm dependencies (Node.js 18+ stdlib + ffmpeg/ffprobe + python3 cairosvg + optional polli CLI).
  * License: MIT
  */
 
@@ -25,23 +26,53 @@ const ASPECT_MAP = {
     "1:1": { w: 1024, h: 1024, size: "1024x1024" },
 };
 
+const MAI_VOICE_ALIASES = {
+    harper: "en-US-Harper",
+    grant: "en-US-Grant",
+    olivia: "en-US-Olivia",
+    ethan: "en-US-Ethan",
+    iris: "en-US-Iris",
+    jasper: "en-US-Jasper",
+    sage: "en-US-Sage",
+    emily: "en-GB-Emily",
+    harry: "en-GB-Harry",
+    priya: "en-IN-Priya",
+    dhruv: "en-IN-Dhruv",
+    arjun: "hi-IN-Arjun",
+    kavya: "hi-IN-Kavya",
+    nova: "en-US-Harper",
+    alloy: "en-US-Grant",
+    fable: "en-GB-Emily",
+    onyx: "en-US-Jasper",
+};
+
 const FPS = 30;
+const VIDEO_MODEL_FAST = "alibaba/wan-2.2-fast";
+const VIDEO_MODEL_H3 = "minimax/minimax-h3";
+
+function resolveVoice(raw) {
+    const clean = String(raw ?? "").trim();
+    if (!clean) return "en-US-Harper";
+    if (MAI_VOICE_ALIASES[clean.toLowerCase()]) {
+        return MAI_VOICE_ALIASES[clean.toLowerCase()];
+    }
+    return clean;
+}
 
 function parseArgs(argv) {
     const args = argv.slice(2);
     const opts = {
         storyboard: "",
         outDir: "./build/director-run",
-        mode: "hybrid",
+        mode: "low-budget", // low-budget | hybrid | video
         music: false,
         offline: false,
         qaDrill: false,
-        renderer: "auto", // auto | svg | chromium
-        imageModel: "black-forest-labs/flux.1-schnell",
-        videoModel: "alibaba/wan-2.2-fast",
-        ttsModel: "openai/tts-1",
+        imageModel: "openmoss/moss-image",
+        videoModel: "auto", // auto (minimax/minimax-h3 hero + alibaba/wan-2.2-fast secondary) | explicit model ID
+        ttsModel: "microsoft/mai-voice-2.1-flash",
         musicModel: "elevenlabs/music-v2",
-        visionModel: "z-ai/glm-5.3-flash",
+        visionModel: "openai/gpt-6-luna",
     };
 
     for (let i = 0; i < args.length; i++) {
@@ -51,9 +82,11 @@ function parseArgs(argv) {
         } else if (a === "--out" && args[i + 1]) {
             opts.outDir = args[++i];
         } else if (a === "--mode" && args[i + 1]) {
-            opts.mode = args[++i];
-        } else if (a === "--renderer" && args[i + 1]) {
-            opts.renderer = args[++i];
+            opts.mode = args[++i].toLowerCase();
+        } else if (a === "--low-budget") {
+            opts.mode = "low-budget";
+        } else if (a === "--with-video") {
+            opts.mode = "video";
         } else if (a === "--music") {
             opts.music = true;
         } else if (a === "--offline") {
@@ -63,7 +96,13 @@ function parseArgs(argv) {
         } else if (a === "--image-model" && args[i + 1]) {
             opts.imageModel = args[++i];
         } else if (a === "--video-model" && args[i + 1]) {
-            opts.videoModel = args[++i];
+            const v = args[++i];
+            opts.videoModel =
+                v === "wan" || v === "wan-2.2-fast"
+                    ? VIDEO_MODEL_FAST
+                    : v === "h3" || v === "minimax-h3"
+                      ? VIDEO_MODEL_H3
+                      : v;
         } else if (a === "--tts-model" && args[i + 1]) {
             opts.ttsModel = args[++i];
         } else if (a === "--vision-model" && args[i + 1]) {
@@ -107,8 +146,8 @@ function wrapText(text, maxChars) {
 }
 
 /**
- * Generates a crisp vector SVG motion-graphic frame (charts, diagrams, title cards)
- * alongside a matching HyperFrames-compatible HTML wrapper.
+ * Generates a studio-grade vector SVG motion-graphic frame (charts, diagrams,
+ * and editorial keyframe cards) alongside a matching HyperFrames-compatible HTML wrapper.
  */
 function buildSvgScene(shot, plan, dims) {
     const { w, h } = dims;
@@ -116,9 +155,22 @@ function buildSvgScene(shot, plan, dims) {
     const pad = 64;
     const progressW = Math.round(240 * (shot.id / plan.shots.length));
     const titleLines = wrapText(shot.title, 32).slice(0, 2);
+    const bodyTop = 182 + (titleLines.length - 1) * 56;
+
+    // Subtle architectural grid lines
+    const gridLines = [];
+    for (let gx = pad; gx < w; gx += 80) {
+        gridLines.push(
+            `<line x1="${gx}" y1="0" x2="${gx}" y2="${h}" stroke="#1e293b" stroke-opacity="0.32" stroke-width="1"/>`,
+        );
+    }
+    for (let gy = 80; gy < h; gy += 80) {
+        gridLines.push(
+            `<line x1="0" y1="${gy}" x2="${w}" y2="${gy}" stroke="#1e293b" stroke-opacity="0.32" stroke-width="1"/>`,
+        );
+    }
 
     let contentSvg = "";
-    const bodyTop = 185 + (titleLines.length - 1) * 58;
 
     if (shot.engine === "html_chart" && Array.isArray(shot.bars)) {
         const maxVal = Math.max(...shot.bars.map((b) => Number(b.value) || 1), 1);
@@ -129,23 +181,27 @@ function buildSvgScene(shot, plan, dims) {
                 const y = bodyTop + 36 + idx * 74;
                 const trackX = pad + 345;
                 const trackW = w - pad * 2 - 380;
-                const barW = Math.max(124, Math.round((Number(b.value) / maxVal) * trackW));
+                const barW = Math.max(
+                    124,
+                    Math.round((Number(b.value) / maxVal) * trackW),
+                );
                 const col = palette[idx % palette.length];
                 return `
   <text x="${pad + 28}" y="${y + 30}" fill="#e2e8f0" font-size="19" font-weight="600">${escapeXml(b.label)}</text>
-  <rect x="${trackX}" y="${y}" width="${trackW}" height="44" rx="12" fill="#1e293b"/>
+  <rect x="${trackX}" y="${y}" width="${trackW}" height="44" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
   <rect x="${trackX}" y="${y}" width="${barW}" height="44" rx="12" fill="${col}"/>
-  <text x="${trackX + barW - 14}" y="${y + 29}" text-anchor="end" fill="#0b0f19" font-size="18" font-weight="800">${escapeXml(b.display ?? b.value)}</text>`;
+  <text x="${trackX + barW - 14}" y="${y + 29}" text-anchor="end" fill="#090d16" font-size="18" font-weight="800">${escapeXml(b.display ?? b.value)}</text>`;
             })
             .join("\n");
         contentSvg = `
-  <rect x="${pad}" y="${bodyTop}" width="${w - pad * 2}" height="${cardH}" rx="20" fill="#111827" stroke="#334155" stroke-width="1.5"/>
+  <rect x="${pad}" y="${bodyTop}" width="${w - pad * 2}" height="${cardH}" rx="20" fill="#111827" fill-opacity="0.92" stroke="#334155" stroke-width="1.5"/>
+  <rect x="${pad + 24}" y="${bodyTop}" width="180" height="3" rx="1.5" fill="${accent}"/>
   ${rows}`;
     } else if (shot.engine === "html_diagram" && Array.isArray(shot.nodes)) {
         const n = shot.nodes.length;
         const gap = 36;
         const cardW = Math.floor((w - pad * 2 - gap * (n - 1)) / n);
-        const cardH = 230;
+        const cardH = 236;
         contentSvg = shot.nodes
             .map((node, idx) => {
                 const x = pad + idx * (cardW + gap);
@@ -155,8 +211,9 @@ function buildSvgScene(shot, plan, dims) {
                         ? `<text x="${x + cardW + gap / 2}" y="${bodyTop + cardH / 2 + 12}" text-anchor="middle" fill="${accent}" font-size="34" font-weight="800">→</text>`
                         : "";
                 return `
-  <rect x="${x}" y="${bodyTop}" width="${cardW}" height="${cardH}" rx="18" fill="#111827" stroke="${accent}" stroke-opacity="0.55" stroke-width="1.5"/>
-  <text x="${x + 22}" y="${bodyTop + 42}" fill="${accent}" font-size="16" font-weight="800" letter-spacing="2">STEP 0${idx + 1}</text>
+  <rect x="${x}" y="${bodyTop}" width="${cardW}" height="${cardH}" rx="18" fill="#111827" fill-opacity="0.92" stroke="${accent}" stroke-opacity="0.5" stroke-width="1.5"/>
+  <rect x="${x + 20}" y="${bodyTop}" width="92" height="3" rx="1.5" fill="${accent}"/>
+  <text x="${x + 22}" y="${bodyTop + 42}" fill="${accent}" font-size="15" font-weight="800" letter-spacing="2">STEP 0${idx + 1}</text>
   <text x="${x + 22}" y="${bodyTop + 82}" fill="#ffffff" font-size="19" font-weight="700">${escapeXml(node.title)}</text>
   ${subLines
       .map(
@@ -168,22 +225,26 @@ function buildSvgScene(shot, plan, dims) {
             })
             .join("\n");
     } else {
-        const subLines = wrapText(shot.subtitle || shot.narration, 56).slice(0, 3);
+        const subLines = wrapText(shot.subtitle || shot.narration, 52).slice(0, 3);
         const pills = (shot.highlights || []).slice(0, 3);
-        const pillY = bodyTop + subLines.length * 40 + 36;
+        const cardH = 112 + subLines.length * 40 + (pills.length ? 76 : 0);
+        const pillY = bodyTop + 56 + subLines.length * 40;
         const pillsSvg = pills
             .map((p, idx) => {
-                const px = pad + idx * 270;
+                const px = pad + 28 + idx * 276;
                 return `
-  <rect x="${px}" y="${pillY}" width="248" height="48" rx="12" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
-  <text x="${px + 124}" y="${pillY + 31}" text-anchor="middle" fill="#e2e8f0" font-size="19" font-weight="600">${escapeXml(p)}</text>`;
+  <rect x="${px}" y="${pillY}" width="256" height="48" rx="12" fill="#0f172a" stroke="${accent}" stroke-opacity="0.45" stroke-width="1.2"/>
+  <circle cx="${px + 22}" cy="${pillY + 24}" r="5" fill="${accent}"/>
+  <text x="${px + 38}" y="${pillY + 30}" fill="#f1f5f9" font-size="18" font-weight="600">${escapeXml(p)}</text>`;
             })
             .join("\n");
         contentSvg = `
+  <rect x="${pad}" y="${bodyTop}" width="${w - pad * 2}" height="${Math.min(315, cardH)}" rx="20" fill="#111827" fill-opacity="0.88" stroke="#334155" stroke-width="1.5"/>
+  <rect x="${pad + 28}" y="${bodyTop}" width="160" height="3" rx="1.5" fill="${accent}"/>
   ${subLines
       .map(
           (line, li) =>
-              `<text x="${pad}" y="${bodyTop + 34 + li * 40}" fill="#cbd5e1" font-size="27">${escapeXml(line)}</text>`,
+              `<text x="${pad + 28}" y="${bodyTop + 58 + li * 40}" fill="#e2e8f0" font-size="25" font-weight="500">${escapeXml(line)}</text>`,
       )
       .join("\n  ")}
   ${pillsSvg}`;
@@ -191,44 +252,45 @@ function buildSvgScene(shot, plan, dims) {
 
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
   <defs>
-    <radialGradient id="glow1" cx="18%" cy="20%" r="55%">
-      <stop offset="0%" stop-color="${accent}" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#0b0f19" stop-opacity="0"/>
+    <radialGradient id="glow1" cx="16%" cy="18%" r="55%">
+      <stop offset="0%" stop-color="${accent}" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#090d16" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="glow2" cx="85%" cy="85%" r="55%">
-      <stop offset="0%" stop-color="#818cf8" stop-opacity="0.16"/>
-      <stop offset="100%" stop-color="#0b0f19" stop-opacity="0"/>
+    <radialGradient id="glow2" cx="88%" cy="84%" r="55%">
+      <stop offset="0%" stop-color="#818cf8" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#090d16" stop-opacity="0"/>
     </radialGradient>
   </defs>
-  <rect width="${w}" height="${h}" fill="#0b0f19"/>
+  <rect width="${w}" height="${h}" fill="#090d16"/>
+  ${gridLines.join("\n  ")}
   <rect width="${w}" height="${h}" fill="url(#glow1)"/>
   <rect width="${w}" height="${h}" fill="url(#glow2)"/>
 
-  <text x="${pad}" y="72" fill="#94a3b8" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="700" letter-spacing="2.2">${escapeXml(plan.title.toUpperCase())}</text>
-  <rect x="${w - pad - 290}" y="44" width="290" height="38" rx="19" fill="${accent}" fill-opacity="0.14" stroke="${accent}" stroke-opacity="0.55" stroke-width="1.2"/>
-  <text x="${w - pad - 145}" y="69" text-anchor="middle" fill="${accent}" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="700">SHOT 0${shot.id} / 0${plan.shots.length} · ${escapeXml(shot.engine.toUpperCase())}</text>
+  <text x="${pad}" y="72" fill="#94a3b8" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="700" letter-spacing="2.2">${escapeXml(plan.title.toUpperCase())}</text>
+  <rect x="${w - pad - 310}" y="44" width="310" height="38" rx="19" fill="${accent}" fill-opacity="0.14" stroke="${accent}" stroke-opacity="0.55" stroke-width="1.2"/>
+  <text x="${w - pad - 155}" y="69" text-anchor="middle" fill="${accent}" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700">SHOT 0${shot.id} / 0${plan.shots.length} · ${escapeXml((shot.motion || "static").toUpperCase())}</text>
 
   <g font-family="DejaVu Sans, sans-serif">
     ${titleLines
         .map(
             (line, idx) =>
-                `<text x="${pad}" y="${152 + idx * 58}" fill="#ffffff" font-size="48" font-weight="800">${escapeXml(line)}</text>`,
+                `<text x="${pad}" y="${150 + idx * 56}" fill="#ffffff" font-size="46" font-weight="800">${escapeXml(line)}</text>`,
         )
         .join("\n    ")}
     ${contentSvg}
   </g>
 
-  <line x1="${pad}" y1="${h - 82}" x2="${w - pad}" y2="${h - 82}" stroke="#1e293b" stroke-width="1.5"/>
-  <text x="${pad}" y="${h - 46}" fill="#94a3b8" font-family="DejaVu Sans, sans-serif" font-size="17">Polli-Video-Director · Programmatic Code Compositor</text>
-  <rect x="${w - pad - 240}" y="${h - 56}" width="240" height="8" rx="4" fill="#1e293b"/>
-  <rect x="${w - pad - 240}" y="${h - 56}" width="${progressW}" height="8" rx="4" fill="${accent}"/>
+  <line x1="${pad}" y1="${h - 80}" x2="${w - pad}" y2="${h - 80}" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="${pad}" y="${h - 44}" fill="#94a3b8" font-family="DejaVu Sans, sans-serif" font-size="16">Polli-Video-Director v2 · Scripted Motion Compositor</text>
+  <rect x="${w - pad - 240}" y="${h - 54}" width="240" height="8" rx="4" fill="#1e293b"/>
+  <rect x="${w - pad - 240}" y="${h - 54}" width="${progressW}" height="8" rx="4" fill="${accent}"/>
 </svg>`;
 }
 
 function buildHtmlWrapper(svgMarkup, dims) {
     return `<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"/><style>body{margin:0;width:${dims.w}px;height:${dims.h}px;overflow:hidden;background:#0b0f19}</style></head>
+<head><meta charset="utf-8"/><style>body{margin:0;width:${dims.w}px;height:${dims.h}px;overflow:hidden;background:#090d16}</style></head>
 <body>${svgMarkup}</body>
 </html>`;
 }
@@ -244,19 +306,29 @@ async function renderSvgToPng(svgPath, pngPath, dims) {
     ]);
 }
 
-async function synthesizeOfflineVoice(outPath, durationSec, freqHz) {
+/**
+ * Generates a warm, low-passed ambient chord pad for offline demo mode
+ * (much cleaner than a raw sine beep).
+ */
+async function synthesizeOfflinePad(outPath, durationSec, chordFreqs) {
+    const [f1, f2, f3] = chordFreqs;
+    const fadeOutStart = Math.max(0.3, Number((durationSec - 0.5).toFixed(2)));
     await runCmd("ffmpeg", [
         "-y",
         "-f",
         "lavfi",
         "-i",
-        `sine=frequency=${freqHz}:duration=${durationSec}`,
+        `sine=frequency=${f1}:duration=${durationSec}`,
         "-f",
         "lavfi",
         "-i",
-        `sine=frequency=${Math.round(freqHz * 1.5)}:duration=${durationSec}`,
+        `sine=frequency=${f2}:duration=${durationSec}`,
+        "-f",
+        "lavfi",
+        "-i",
+        `sine=frequency=${f3}:duration=${durationSec}`,
         "-filter_complex",
-        `[0:a]volume=0.14[a0];[1:a]volume=0.07[a1];[a0][a1]amix=inputs=2:duration=first,afade=t=in:st=0:d=0.25,afade=t=out:st=${Math.max(0.3, durationSec - 0.35)}:d=0.35[aout]`,
+        `[0:a]volume=0.09[a0];[1:a]volume=0.06[a1];[2:a]volume=0.05[a2];[a0][a1][a2]amix=inputs=3:duration=first,lowpass=f=900,afade=t=in:st=0:d=0.4,afade=t=out:st=${fadeOutStart}:d=0.5[aout]`,
         "-map",
         "[aout]",
         "-c:a",
@@ -278,7 +350,9 @@ async function probeMedia(filePath) {
         filePath,
     ]);
     const info = JSON.parse(stdout);
-    const dur = Number(info.format?.duration ?? info.streams?.[0]?.duration ?? 4.5);
+    const dur = Number(
+        info.format?.duration ?? info.streams?.[0]?.duration ?? 4.5,
+    );
     const vStream = (info.streams || []).find((s) => s.codec_type === "video");
     const aStream = (info.streams || []).find((s) => s.codec_type === "audio");
     return {
@@ -291,7 +365,7 @@ async function probeMedia(filePath) {
 }
 
 function formatSrtTime(sec) {
-    const ms = Math.round(sec * 1000);
+    const ms = Math.max(0, Math.round(sec * 1000));
     const h = Math.floor(ms / 3_600_000);
     const m = Math.floor((ms % 3_600_000) / 60_000);
     const s = Math.floor((ms % 60_000) / 1000);
@@ -299,19 +373,64 @@ function formatSrtTime(sec) {
     return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(rem).padStart(3, "0")}`;
 }
 
+/**
+ * Eased programmatic camera-motion scripts (powers Low-Budget Mode).
+ * Uses cosine ease-in-out on 2x supersampled frames for smooth, shimmer-free motion.
+ */
+function buildMotionExpr(motion, frames) {
+    const p = `(0.5*(1-cos(PI*min(1,on/${frames}))))`;
+    const cx = "iw/2-(iw/zoom/2)";
+    const cy = "ih/2-(ih/zoom/2)";
+    switch (motion) {
+        case "dolly_push":
+            return { z: `1.0+0.12*${p}`, x: cx, y: cy };
+        case "zoom_in":
+            return { z: `1.0+0.09*${p}`, x: cx, y: cy };
+        case "zoom_out":
+            return { z: `1.10-0.10*${p}`, x: cx, y: cy };
+        case "pan_left":
+            return { z: "1.08", x: `(iw-iw/zoom)*(1-${p})`, y: cy };
+        case "pan_right":
+            return { z: "1.08", x: `(iw-iw/zoom)*${p}`, y: cy };
+        case "tilt_up":
+            return { z: "1.08", x: cx, y: `(ih-ih/zoom)*(1-${p})` };
+        case "tilt_down":
+            return { z: "1.08", x: cx, y: `(ih-ih/zoom)*${p}` };
+        default:
+            return { z: "1.0", x: cx, y: cy };
+    }
+}
+
 function buildFiltergraphAndSrt(assets, dims, opts) {
     const { w, h } = dims;
     const lines = [];
-    const srtEntries = [];
     const durs = [];
+    const starts = [];
     const transDur = opts.transitionDuration ?? 0.45;
+
+    for (let i = 0; i < assets.length; i++) {
+        durs.push(
+            Math.max(3.2, Number((assets[i].audioDurationSec + 0.65).toFixed(2))),
+        );
+    }
+
+    let elapsed = durs[0];
+    starts.push(0);
+    const xfadeSteps = [];
+    for (let i = 1; i < assets.length; i++) {
+        const td = Math.min(transDur, durs[i - 1] * 0.28, durs[i] * 0.28);
+        const offset = Math.max(0.2, Number((elapsed - td).toFixed(2)));
+        xfadeSteps.push({ idx: i, td, offset });
+        starts.push(offset);
+        elapsed = offset + durs[i];
+    }
+    const totalDur = Number(elapsed.toFixed(2));
 
     for (let i = 0; i < assets.length; i++) {
         const a = assets[i];
         const vIdx = i * 2;
         const aIdx = i * 2 + 1;
-        const dur = Math.max(3.0, Number((a.audioDurationSec + 0.55).toFixed(2)));
-        durs.push(dur);
+        const dur = durs[i];
         const frames = Math.ceil(dur * FPS);
         const brightness = a.shot.brightness ?? 0;
         const contrast = a.shot.contrast ?? 1.0;
@@ -326,64 +445,64 @@ function buildFiltergraphAndSrt(assets, dims, opts) {
             );
         } else if (a.shot.motion === "static") {
             lines.push(
-                `[${vIdx}:v]scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=#0b0f19,setsar=1,loop=loop=${frames}:size=1:start=0,fps=${FPS},trim=duration=${dur.toFixed(2)},setpts=PTS-STARTPTS${eq},format=yuv420p[v${i}]`,
+                `[${vIdx}:v]scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=#090d16,setsar=1,loop=loop=${frames}:size=1:start=0,fps=${FPS},trim=duration=${dur.toFixed(2)},setpts=PTS-STARTPTS${eq},format=yuv420p[v${i}]`,
             );
         } else {
-            const zExpr =
-                a.shot.motion === "zoom_out"
-                    ? `max(1.0,1.08-0.08*on/${frames})`
-                    : `min(1.08,1.0+0.08*on/${frames})`;
+            const { z, x, y } = buildMotionExpr(a.shot.motion, frames);
             lines.push(
-                `[${vIdx}:v]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},zoompan=z='${zExpr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=${w}x${h}:fps=${FPS},trim=duration=${dur.toFixed(2)},setpts=PTS-STARTPTS${eq},format=yuv420p[v${i}]`,
+                `[${vIdx}:v]scale=${w * 2}:${h * 2}:force_original_aspect_ratio=increase,crop=${w * 2}:${h * 2},zoompan=z='${z}':x='${x}':y='${y}':d=${frames}:s=${w}x${h}:fps=${FPS},trim=duration=${dur.toFixed(2)},setpts=PTS-STARTPTS${eq},format=yuv420p[v${i}]`,
             );
         }
+
+        // Frame-locked adelay aligned to exact xfade offset (zero A/V drift!)
+        const delayMs = Math.round((starts[i] + 0.1) * 1000);
         lines.push(
-            `[${aIdx}:a]aresample=44100,aformat=channel_layouts=stereo,apad=whole_dur=${dur.toFixed(2)},atrim=0:${dur.toFixed(2)},asetpts=PTS-STARTPTS[a${i}]`,
+            `[${aIdx}:a]aresample=44100,aformat=channel_layouts=stereo,adelay=${delayMs}|${delayMs},asetpts=PTS-STARTPTS[a${i}]`,
         );
     }
 
     let curV = "v0";
-    let elapsed = durs[0];
-    srtEntries.push({
-        idx: 1,
-        start: 0.1,
-        end: Math.max(0.5, durs[0] - 0.15),
-        text: assets[0].shot.caption || assets[0].shot.narration,
-    });
-
-    for (let i = 1; i < assets.length; i++) {
-        const td = Math.min(transDur, durs[i - 1] * 0.28, durs[i] * 0.28);
-        const offset = Math.max(0.2, Number((elapsed - td).toFixed(2)));
-        const tr = assets[i].shot.transition || "fade";
-        const outV = i === assets.length - 1 ? "vout" : `vx${i}`;
+    for (const step of xfadeSteps) {
+        const tr = assets[step.idx].shot.transition || "fade";
+        const outV = step.idx === assets.length - 1 ? "vout" : `vx${step.idx}`;
         lines.push(
-            `[${curV}][v${i}]xfade=transition=${tr}:duration=${td.toFixed(2)}:offset=${offset.toFixed(2)}[${outV}]`,
+            `[${curV}][v${step.idx}]xfade=transition=${tr}:duration=${step.td.toFixed(2)}:offset=${step.offset.toFixed(2)}[${outV}]`,
         );
-        srtEntries.push({
-            idx: i + 1,
-            start: offset + 0.15,
-            end: offset + durs[i] - 0.15,
-            text: assets[i].shot.caption || assets[i].shot.narration,
-        });
-        elapsed = offset + durs[i];
         curV = outV;
     }
     if (assets.length === 1) lines.push(`[v0]copy[vout]`);
 
-    const aIn = assets.map((_, i) => `[a${i}]`).join("");
-    lines.push(
-        `${aIn}concat=n=${assets.length}:v=0:a=1,atrim=0:${elapsed.toFixed(2)},loudnorm=I=-16:TP=-1.5:LRA=11[narration]`,
-    );
+    if (assets.length === 1) {
+        lines.push(
+            `[a0]apad=whole_dur=${totalDur.toFixed(2)},atrim=0:${totalDur.toFixed(2)},loudnorm=I=-16:TP=-1.5:LRA=11[narration]`,
+        );
+    } else {
+        const aIn = assets.map((_, i) => `[a${i}]`).join("");
+        lines.push(
+            `${aIn}amix=inputs=${assets.length}:duration=longest:normalize=0,apad=whole_dur=${totalDur.toFixed(2)},atrim=0:${totalDur.toFixed(2)},loudnorm=I=-16:TP=-1.5:LRA=11[narration]`,
+        );
+    }
 
     if (opts.musicInputIndex !== null) {
-        const fadeOut = Math.max(0.5, Number((elapsed - 1.2).toFixed(2)));
+        const fadeOut = Math.max(0.5, Number((totalDur - 1.2).toFixed(2)));
         lines.push(
-            `[${opts.musicInputIndex}:a]aresample=44100,aformat=channel_layouts=stereo,aloop=loop=-1:size=2e+09,atrim=0:${elapsed.toFixed(2)},volume=0.14,afade=t=in:st=0:d=0.8,afade=t=out:st=${fadeOut}:d=1.2[bgm]`,
+            `[${opts.musicInputIndex}:a]aresample=44100,aformat=channel_layouts=stereo,aloop=loop=-1:size=2e+09,atrim=0:${totalDur.toFixed(2)},volume=0.14,afade=t=in:st=0:d=0.8,afade=t=out:st=${fadeOut}:d=1.2[bgm]`,
         );
         lines.push(`[narration][bgm]amix=inputs=2:duration=first[aout]`);
     } else {
         lines.push(`[narration]acopy[aout]`);
     }
+
+    const srtEntries = assets.map((a, i) => {
+        const start = starts[i] + 0.1;
+        const end = Math.min(totalDur - 0.05, starts[i] + durs[i] - 0.18);
+        return {
+            idx: i + 1,
+            start,
+            end: Math.max(start + 0.5, end),
+            text: a.shot.caption || a.shot.narration,
+        };
+    });
 
     const srt = srtEntries
         .map(
@@ -395,7 +514,7 @@ function buildFiltergraphAndSrt(assets, dims, opts) {
     return {
         filtergraph: lines.join(";\n"),
         srt,
-        totalDurationSec: Number(elapsed.toFixed(2)),
+        totalDurationSec: totalDur,
         shotMidpointsSec: srtEntries.map((e) =>
             Number(((e.start + e.end) / 2).toFixed(2)),
         ),
@@ -424,7 +543,10 @@ async function analyzeFrameLuminance(videoPath, timestampSec) {
 async function extractContactSheet(videoPath, outPng, shotCount, totalDur) {
     const cols = shotCount <= 4 ? 2 : 3;
     const rows = Math.ceil(shotCount / cols);
-    const fps = Math.max(0.1, Number((shotCount / Math.max(1, totalDur)).toFixed(3)));
+    const fps = Math.max(
+        0.1,
+        Number((shotCount / Math.max(1, totalDur)).toFixed(3)),
+    );
     await runCmd("ffmpeg", [
         "-y",
         "-i",
@@ -437,21 +559,36 @@ async function extractContactSheet(videoPath, outPng, shotCount, totalDur) {
     ]);
 }
 
+function pickVideoModel(shot, opts, aiVideoIdx) {
+    if (opts.videoModel !== "auto") {
+        return {
+            model: opts.videoModel,
+            costUsd: opts.videoModel.includes("h3") ? 0.25 : 0.05,
+        };
+    }
+    if (shot.videoTier === "hero" || aiVideoIdx === 0) {
+        return { model: VIDEO_MODEL_H3, costUsd: 0.25 };
+    }
+    return { model: VIDEO_MODEL_FAST, costUsd: 0.05 };
+}
+
 async function main() {
     const opts = parseArgs(process.argv);
     if (!opts.storyboard) {
         console.error(
-            "Usage: node director.mjs <storyboard.json> [--out ./dir] [--mode hybrid|video] [--music] [--offline] [--qa-drill]",
+            "Usage: node director.mjs <storyboard.json> [--out ./dir] [--mode low-budget|hybrid|video] [--low-budget] [--with-video] [--video-model auto|wan|h3] [--music] [--offline] [--qa-drill]",
         );
         process.exit(1);
     }
 
     const plan = JSON.parse(await fs.readFile(opts.storyboard, "utf8"));
     const dims = ASPECT_MAP[plan.aspect || "16:9"] || ASPECT_MAP["16:9"];
+    const voice = resolveVoice(plan.voice || "en-US-Harper");
     const outDir = path.resolve(opts.outDir);
     const assetsDir = path.join(outDir, "assets");
     await fs.mkdir(assetsDir, { recursive: true });
 
+    const rel = (fp) => path.relative(process.cwd(), fp) || fp;
     const logs = [];
     const costs = [];
     const log = (msg) => {
@@ -461,25 +598,33 @@ async function main() {
     };
 
     log(
-        `Starting Polli-Video-Director for "${plan.title}" (${plan.shots.length} shots, ${plan.aspect || "16:9"}, mode=${opts.offline ? "offline-code-compositor" : opts.mode})`,
+        `Starting Polli-Video-Director v2 for "${plan.title}" (${plan.shots.length} shots, ${plan.aspect || "16:9"}, mode=${opts.offline ? "offline-low-budget-script" : opts.mode}, voice=${voice})`,
     );
 
-    const assets = [];
-    const tones = [220, 261.6, 293.7, 329.6, 392.0, 440.0];
-    for (let i = 0; i < plan.shots.length; i++) {
-        const shot = { ...plan.shots[i], id: i + 1 };
-        if (opts.qaDrill && i === 0) {
-            shot.brightness = -0.55;
-            shot.contrast = 0.65;
-            log(
-                `[QA-Drill] Injected intentional underexposure on Shot 1 (brightness=-0.55, contrast=0.65) to verify Visual QA self-healing.`,
-            );
-        }
+    if (opts.qaDrill && plan.shots[0]) {
+        plan.shots[0].brightness = -0.55;
+        plan.shots[0].contrast = 0.65;
+        log(
+            "[QA-Drill] Injected intentional underexposure on Shot 1 (brightness=-0.55, contrast=0.65) to verify Visual QA self-healing.",
+        );
+    }
 
+    const chords = [
+        [220, 277.18, 329.63], // A major
+        [196, 246.94, 293.66], // G major
+        [174.61, 220, 261.63], // F major
+        [164.81, 207.65, 246.94], // E major
+    ];
+
+    const assets = [];
+    let aiVideoIdx = 0;
+
+    for (let i = 0; i < plan.shots.length; i++) {
+        const shot = plan.shots[i];
         const isCodeVisual =
-            shot.engine === "html_motion" ||
             shot.engine === "html_chart" ||
             shot.engine === "html_diagram" ||
+            shot.engine === "html_card" ||
             opts.offline;
 
         let visualPath = path.join(assetsDir, `shot-${shot.id}.png`);
@@ -487,71 +632,81 @@ async function main() {
 
         if (!opts.offline && shot.engine === "ai_video" && opts.mode === "video") {
             visualPath = path.join(assetsDir, `shot-${shot.id}.mp4`);
-            log(`Generating paid AI video clip for Shot ${shot.id} (${opts.videoModel})...`);
+            const picked = pickVideoModel(shot, opts, aiVideoIdx++);
             await runCmd("polli", [
                 "gen",
                 "video",
                 `${shot.visualPrompt || shot.title}. ${plan.styleBible || ""}`,
                 "--model",
-                opts.videoModel,
+                picked.model,
                 "--duration",
                 "5",
-                "--output",
+                "--aspect",
+                plan.aspect || "16:9",
+                "-o",
                 visualPath,
             ]);
             isVideo = true;
             costs.push({
                 stage: `Shot ${shot.id}`,
-                resource: opts.videoModel,
+                resource: `polli:${picked.model}`,
                 tier: "paid",
-                estimatedUsd: 0.05,
+                estimatedUsd: picked.costUsd,
             });
-        } else if (isCodeVisual) {
-            const svgMarkup = buildSvgScene(shot, plan, dims);
-            const svgPath = path.join(assetsDir, `shot-${shot.id}.svg`);
-            const htmlPath = path.join(assetsDir, `shot-${shot.id}.html`);
-            await fs.writeFile(svgPath, svgMarkup, "utf8");
-            await fs.writeFile(htmlPath, buildHtmlWrapper(svgMarkup, dims), "utf8");
-            await renderSvgToPng(svgPath, visualPath, dims);
-            log(`Rendered SVG/HTML code visual for Shot ${shot.id} (${dims.w}x${dims.h}).`);
-            costs.push({
-                stage: `Shot ${shot.id}`,
-                resource: "local:svg-hyperframes-compositor",
-                tier: "quest",
-                estimatedUsd: 0,
-            });
-        } else {
-            log(`Generating AI keyframe for Shot ${shot.id} (${opts.imageModel})...`);
+            log(`Generated 5s AI video clip (${picked.model}) for Shot ${shot.id}.`);
+        } else if (!isCodeVisual && shot.engine === "ai_image") {
             await runCmd("polli", [
                 "gen",
                 "image",
                 `${shot.visualPrompt || shot.title}. ${plan.styleBible || ""}`,
                 "--model",
                 opts.imageModel,
-                "--output",
+                "--width",
+                String(dims.w),
+                "--height",
+                String(dims.h),
+                "-o",
                 visualPath,
             ]);
             costs.push({
                 stage: `Shot ${shot.id}`,
-                resource: opts.imageModel,
+                resource: `polli:${opts.imageModel}`,
                 tier: "quest",
                 estimatedUsd: opts.imageModel.includes("schnell") ? 0.002 : 0.004,
             });
+            log(
+                `Generated MOSS/AI keyframe (${opts.imageModel}) for Shot ${shot.id} (animated via ${shot.motion || "dolly_push"} script).`,
+            );
+        } else {
+            const svgPath = path.join(assetsDir, `shot-${shot.id}.svg`);
+            const htmlPath = path.join(assetsDir, `shot-${shot.id}.html`);
+            const svgMarkup = buildSvgScene(shot, plan, dims);
+            await fs.writeFile(svgPath, svgMarkup, "utf8");
+            await fs.writeFile(htmlPath, buildHtmlWrapper(svgMarkup, dims), "utf8");
+            await renderSvgToPng(svgPath, visualPath, dims);
+            costs.push({
+                stage: `Shot ${shot.id}`,
+                resource: "local:svg-script-compositor",
+                tier: "quest",
+                estimatedUsd: 0,
+            });
+            log(
+                `Rendered studio SVG/HTML code visual for Shot ${shot.id} (${dims.size}, motion=${shot.motion || "static"}).`,
+            );
         }
 
         const audioPath = path.join(assetsDir, `shot-${shot.id}.mp3`);
         if (opts.offline) {
             const estDur = Math.max(
-                3.2,
-                Math.min(5.2, (shot.narration || "").split(/\s+/).length * 0.25),
+                3.6,
+                Number((shot.narration.split(/\s+/).length / 3.1).toFixed(2)),
             );
-            await synthesizeOfflineVoice(
+            await synthesizeOfflinePad(
                 audioPath,
-                Number(estDur.toFixed(2)),
-                tones[i % tones.length],
+                estDur,
+                chords[i % chords.length],
             );
         } else {
-            log(`Generating TTS narration for Shot ${shot.id} (${opts.ttsModel}, voice=${plan.voice || "nova"})...`);
             await runCmd("polli", [
                 "gen",
                 "audio",
@@ -559,15 +714,15 @@ async function main() {
                 "--model",
                 opts.ttsModel,
                 "--voice",
-                plan.voice || "nova",
-                "--output",
+                voice,
+                "-o",
                 audioPath,
             ]);
             costs.push({
                 stage: `Shot ${shot.id}`,
-                resource: opts.ttsModel,
+                resource: `polli:${opts.ttsModel}`,
                 tier: "quest",
-                estimatedUsd: 0.0005,
+                estimatedUsd: 0.0004,
             });
         }
 
@@ -582,34 +737,32 @@ async function main() {
     }
 
     let musicPath = null;
-    if (opts.music && !opts.offline) {
+    if (!opts.offline && opts.music) {
         musicPath = path.join(assetsDir, "bgm.mp3");
         const dur = Math.min(30, assets.length * 6);
-        log(`Generating paid background music (${opts.musicModel}, ${dur}s)...`);
         await runCmd("polli", [
             "gen",
-            "audio",
-            plan.musicPrompt || "subtle ambient cinematic electronic underscore",
+            "music",
+            plan.musicPrompt || "subtle cinematic ambient underscore",
             "--model",
             opts.musicModel,
             "--duration",
             String(dur),
             "--instrumental",
-            "--output",
+            "-o",
             musicPath,
         ]);
         costs.push({
             stage: "Music",
-            resource: opts.musicModel,
+            resource: `polli:${opts.musicModel}`,
             tier: "paid",
             estimatedUsd: Number((dur * 0.0025).toFixed(4)),
         });
     }
 
     const renderVideo = async (outMp4, fgPath, srtPath, transitionDuration) => {
-        const musicInputIndex = musicPath ? assets.length * 2 : null;
         const comp = buildFiltergraphAndSrt(assets, dims, {
-            musicInputIndex,
+            musicInputIndex: musicPath ? assets.length * 2 : null,
             transitionDuration,
         });
         await fs.writeFile(fgPath, comp.filtergraph, "utf8");
@@ -632,7 +785,7 @@ async function main() {
             "-preset",
             "veryfast",
             "-crf",
-            "22",
+            "21",
             "-pix_fmt",
             "yuv420p",
             "-c:a",
@@ -650,27 +803,33 @@ async function main() {
     const cut1Path = path.join(outDir, "cut-v1.mp4");
     const fg1Path = path.join(outDir, "compositor-v1.ffmpeg");
     const srtPath = path.join(outDir, "subtitles.srt");
-    log("Rendering Cut v1 via FFmpeg filter_complex_script...");
+    log("Rendering Cut v1 via FFmpeg filter_complex_script (frame-locked adelay audio)...");
     let comp = await renderVideo(cut1Path, fg1Path, srtPath, 0.45);
     const probe1 = await probeMedia(cut1Path);
     log(
         `Cut v1 rendered: ${probe1.width}x${probe1.height}, ${probe1.durationSec.toFixed(2)}s (expected ${comp.totalDurationSec}s).`,
     );
 
-    const rel = (fp) => path.relative(process.cwd(), fp) || fp;
     const sheet1Path = path.join(outDir, "qa-contact-sheet-v1.png");
-    await extractContactSheet(cut1Path, sheet1Path, assets.length, probe1.durationSec);
+    await extractContactSheet(
+        cut1Path,
+        sheet1Path,
+        assets.length,
+        probe1.durationSec,
+    );
     log(`Extracted QA contact sheet: ${rel(sheet1Path)}`);
 
     const defects = [];
     for (let i = 0; i < comp.shotMidpointsSec.length; i++) {
         const ts = comp.shotMidpointsSec[i];
         const yavg = await analyzeFrameLuminance(cut1Path, ts);
-        log(`QA Telemetry Shot ${i + 1} @ ${ts}s: YAVG luminance = ${yavg.toFixed(1)}`);
-        if (yavg < 26) {
+        log(
+            `QA Telemetry Shot ${i + 1} @ ${ts}s: YAVG luminance = ${yavg.toFixed(1)}`,
+        );
+        if (yavg < 24) {
             defects.push({
                 shotIndex: i,
-                metric: `YAVG=${yavg.toFixed(1)} (< 26.0 threshold)`,
+                metric: `YAVG=${yavg.toFixed(1)} (< 24.0 threshold)`,
                 issue: `Shot ${i + 1} is severely underexposed / near-black at midpoint ${ts}s`,
                 fix: "Reset negative exposure bias and apply eq=brightness=0.05:contrast=1.06",
             });
@@ -689,7 +848,10 @@ async function main() {
     let visionNote = "Offline deterministic telemetry + contact sheet inspection.";
     if (!opts.offline) {
         try {
-            const { stdout: sheetUrl } = await runCmd("polli", ["upload", sheet1Path]);
+            const { stdout: sheetUrl } = await runCmd("polli", [
+                "upload",
+                sheet1Path,
+            ]);
             const { stdout: critique } = await runCmd("polli", [
                 "gen",
                 "text",
@@ -706,7 +868,7 @@ async function main() {
         }
     }
 
-    let finalPath = path.join(outDir, "final.mp4");
+    const finalPath = path.join(outDir, "final.mp4");
     let finalFgPath = fg1Path;
     let healed = false;
 
@@ -727,7 +889,12 @@ async function main() {
         comp = await renderVideo(finalPath, finalFgPath, srtPath, transDur);
         const probe2 = await probeMedia(finalPath);
         const sheet2Path = path.join(outDir, "qa-contact-sheet-final.png");
-        await extractContactSheet(finalPath, sheet2Path, assets.length, probe2.durationSec);
+        await extractContactSheet(
+            finalPath,
+            sheet2Path,
+            assets.length,
+            probe2.durationSec,
+        );
         for (const d of defects) {
             if (d.metric.startsWith("YAVG")) {
                 const postYavg = await analyzeFrameLuminance(
@@ -739,7 +906,9 @@ async function main() {
                 );
             }
         }
-        log(`Healed final video written to ${rel(finalPath)} (${probe2.durationSec.toFixed(2)}s).`);
+        log(
+            `Healed final video written to ${rel(finalPath)} (${probe2.durationSec.toFixed(2)}s).`,
+        );
     } else {
         await fs.copyFile(cut1Path, finalPath);
         log(`Cut v1 passed all QA checks; promoted to ${rel(finalPath)}.`);
@@ -754,6 +923,14 @@ async function main() {
 
     const summary = {
         title: plan.title,
+        mode: opts.offline ? "offline-low-budget-script" : opts.mode,
+        models: {
+            llm: opts.visionModel,
+            image: opts.imageModel,
+            tts: opts.ttsModel,
+            voice,
+            video: opts.mode === "video" ? opts.videoModel : "none (script-animated stills)",
+        },
         finalVideo: rel(finalPath),
         subtitles: rel(srtPath),
         compositorScript: rel(finalFgPath),
