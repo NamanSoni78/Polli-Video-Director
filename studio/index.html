@@ -3,67 +3,67 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Polli-Video-Director — Pixel Film Studio</title>
-  <meta name="description" content="AI-native pixel-editorial film studio powered by Pollinations: GPT-6.1 Terra, MAI Image 2.7 Flash, MAI Voice, Auto Heavy Computer MCP, and Parallel Chapter Subagents up to 30 minutes." />
+  <title>Polli-Video-Director v7.0 — Pixel Film Studio</title>
+  <meta name="description" content="Dynamic tool-calling AI Film Studio powered by Pollinations: GPT-6.1 Terra, MAI Image 2.7 Flash, MAI Voice, Auto Heavy Computer MCP, and Parallel Chapter Subagents up to 30 minutes." />
   <link rel="icon" href="assets/pixel-bee-editor.webp" type="image/webp" />
 
-  <!-- Pollinations Pixel-Editorial Typography: Silkscreen (pixel UI), Fraunces (editorial), Inter (body), JetBrains Mono (timecodes) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-
-  <!-- Official Pollinations Pay (BYOP) Drop-in Web Component -->
   <script defer src="https://cdn.jsdelivr.net/npm/@pollinations/ui@0.1.0-alpha.54/dist/connect.js"></script>
 
   <style>
-    /* =========================================================================
-       POLLINATIONS PIXEL-EDITORIAL DESIGN TOKENS
-       ========================================================================= */
     :root, [data-theme="dark"] {
       --bg-app: #11100e;
       --bg-panel: #181613;
       --bg-card: #211e1a;
-      --bg-hover: #2a2620;
+      --bg-hover: #2b2620;
+      --monitor-bg: #0c0b09;
+      --idle-a: #181511;
+      --idle-b: #0e0d0b;
       --border: #342f28;
-      --border-hi: #4b4439;
+      --border-hi: #4d4539;
       --pixel-shadow: #070605;
       --text: #f5f2eb;
-      --text-2: #bdb4a5;
-      --text-3: #80786b;
+      --text-2: #c0b7a8;
+      --text-3: #877e70;
       --honey: #f2c14e;
       --honey-hi: #ffd66b;
-      --honey-dim: rgba(242, 193, 78, 0.14);
+      --honey-dim: rgba(242, 193, 78, 0.15);
       --honey-ink: #14110b;
       --mint: #6be0a6;
-      --mint-dim: rgba(107, 224, 166, 0.13);
+      --mint-dim: rgba(107, 224, 166, 0.14);
       --sky: #6bc4f5;
-      --sky-dim: rgba(107, 196, 245, 0.13);
+      --sky-dim: rgba(107, 196, 245, 0.14);
       --rose: #f27979;
       --rose-dim: rgba(242, 121, 121, 0.14);
       --grid-dot: rgba(242, 193, 78, 0.06);
     }
 
     [data-theme="light"] {
-      --bg-app: #e9e4d9;
-      --bg-panel: #f5f1e8;
+      --bg-app: #e7e1d4;
+      --bg-panel: #f5f1e7;
       --bg-card: #ffffff;
-      --bg-hover: #ebe5d8;
-      --border: #cfc6b5;
-      --border-hi: #a99e8a;
-      --pixel-shadow: #bfb6a4;
+      --bg-hover: #ede7da;
+      --monitor-bg: #f8f5ee;
+      --idle-a: #fdfaf3;
+      --idle-b: #eee7d8;
+      --border: #cfc5b3;
+      --border-hi: #a99d88;
+      --pixel-shadow: #bfb5a2;
       --text: #171512;
-      --text-2: #4f483d;
-      --text-3: #7d7465;
-      --honey: #d89614;
-      --honey-hi: #e8a725;
-      --honey-dim: rgba(216, 150, 20, 0.14);
+      --text-2: #4e473c;
+      --text-3: #786f60;
+      --honey: #d89412;
+      --honey-hi: #eaab28;
+      --honey-dim: rgba(216, 148, 18, 0.15);
       --honey-ink: #171208;
       --mint: #16804d;
-      --mint-dim: rgba(22, 128, 77, 0.12);
+      --mint-dim: rgba(22, 128, 77, 0.13);
       --sky: #1672a8;
-      --sky-dim: rgba(22, 114, 168, 0.12);
+      --sky-dim: rgba(22, 114, 168, 0.13);
       --rose: #c43636;
-      --rose-dim: rgba(196, 54, 54, 0.12);
+      --rose-dim: rgba(196, 54, 54, 0.13);
       --grid-dot: rgba(23, 21, 18, 0.06);
     }
 
@@ -84,225 +84,194 @@
     .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
     .pixel-art { image-rendering: pixelated; }
 
-    /* Crisp Pixel Button / Card Utilities */
     .px-box {
-      border: 2px solid var(--border);
-      background: var(--bg-card);
-      box-shadow: 3px 3px 0 var(--pixel-shadow);
-      border-radius: 4px;
+      border: 2px solid var(--border); background: var(--bg-card);
+      box-shadow: 3px 3px 0 var(--pixel-shadow); border-radius: 4px;
     }
     .px-btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      height: 32px; padding: 0 10px;
-      border: 2px solid var(--border-hi);
-      background: var(--bg-card);
-      color: var(--text);
-      font-size: 0.74rem; font-weight: 600;
-      border-radius: 4px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      height: 30px; padding: 0 9px;
+      border: 2px solid var(--border-hi); background: var(--bg-card); color: var(--text);
+      font-size: 0.72rem; font-weight: 600; border-radius: 4px; cursor: pointer;
       box-shadow: 2px 2px 0 var(--pixel-shadow);
       transition: transform 0.1s, border-color 0.12s, background 0.12s;
+      white-space: nowrap;
     }
     .px-btn:hover { border-color: var(--honey); background: var(--bg-hover); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--pixel-shadow); }
     .px-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--pixel-shadow); }
-    .px-btn.honey {
-      background: var(--honey); color: var(--honey-ink); border-color: var(--honey-hi);
-      font-family: 'Silkscreen', monospace; font-size: 0.72rem;
-    }
+    .px-btn.honey { background: var(--honey); color: var(--honey-ink); border-color: var(--honey-hi); font-family: 'Silkscreen', monospace; font-size: 0.68rem; }
     .px-btn.honey:hover { background: var(--honey-hi); }
     .px-btn.active { border-color: var(--honey); background: var(--honey-dim); color: var(--honey); }
+    .px-btn.danger { border-color: var(--rose); color: var(--rose); }
     .px-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 
-    /* =========================================================================
-       HIGH-CONTRAST BYOP CONNECT FRAME (NEVER BLENDS INTO DARK MODE!)
-       ========================================================================= */
+    /* High-contrast BYOP Connect Frame (never blends into dark mode) */
     .connect-frame {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 6px;
-      border-radius: 6px;
-      background: #f5f2eb;
-      color: #141311;
-      border: 2px solid var(--honey);
-      box-shadow: 3px 3px 0 var(--honey);
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 2px 7px; border-radius: 6px;
+      background: #f5f2eb; color: #141311;
+      border: 2px solid var(--honey); box-shadow: 3px 3px 0 var(--honey);
       color-scheme: light;
     }
-    .connect-frame polli-connect {
-      color: #141311;
-      --polli-color-text: #141311;
-      --polli-color-bg: #f5f2eb;
-    }
+    .connect-frame polli-connect { color: #141311; --polli-color-text: #141311; --polli-color-bg: #f5f2eb; }
+    .conn-dot { width: 8px; height: 8px; border-radius: 2px; background: #c43636; flex-shrink: 0; }
+    .conn-dot.ok { background: #16804d; box-shadow: 0 0 6px #16804d; }
 
-    /* =========================================================================
-       WORKSTATION SHELL (TOP BAR + 3-PANE UTOPAI-CLASS STUDIO)
-       ========================================================================= */
+    /* Shell & Topbar */
     .shell { display: flex; flex-direction: column; height: 100dvh; }
-
     .topbar {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 8px 14px;
-      background: var(--bg-panel);
-      border-bottom: 2px solid var(--border);
-      flex-shrink: 0; z-index: 30;
+      padding: 7px 12px; background: var(--bg-panel); border-bottom: 2px solid var(--border);
+      flex-shrink: 0; z-index: 30; flex-wrap: wrap;
     }
-
-    .brand-cluster { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-cluster { display: flex; align-items: center; gap: 9px; min-width: 0; flex-wrap: wrap; }
     .brand-avatar {
-      width: 36px; height: 36px; border: 2px solid var(--honey); border-radius: 4px;
+      width: 34px; height: 34px; border: 2px solid var(--honey); border-radius: 4px;
       overflow: hidden; box-shadow: 2px 2px 0 var(--pixel-shadow); flex-shrink: 0;
     }
     .brand-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-
     .proj-title-input {
       background: transparent; border: 1px solid transparent; color: var(--text);
-      font-family: 'Silkscreen', monospace; font-size: 0.85rem; font-weight: 700;
-      padding: 2px 5px; border-radius: 3px; width: 210px; outline: none;
+      font-family: 'Silkscreen', monospace; font-size: 0.8rem; font-weight: 700;
+      padding: 2px 5px; border-radius: 3px; width: 175px; outline: none;
     }
     .proj-title-input:hover, .proj-title-input:focus { border-color: var(--honey); background: var(--bg-card); }
+    .proj-select {
+      height: 30px; padding: 0 7px; border: 2px solid var(--border); background: var(--bg-card);
+      color: var(--text-2); font-family: 'JetBrains Mono', monospace; font-size: 0.68rem;
+      border-radius: 4px; outline: none; max-width: 140px;
+    }
+    .proj-select:focus { border-color: var(--honey); }
 
-    .view-tabs { display: flex; align-items: center; gap: 4px; background: var(--bg-app); padding: 3px; border: 2px solid var(--border); border-radius: 4px; }
+    .view-tabs { display: flex; align-items: center; gap: 3px; background: var(--bg-app); padding: 3px; border: 2px solid var(--border); border-radius: 4px; }
     .view-tab {
-      padding: 4px 10px; border: none; background: transparent; color: var(--text-3);
-      font-family: 'Silkscreen', monospace; font-size: 0.66rem; cursor: pointer; border-radius: 2px;
+      padding: 4px 9px; border: none; background: transparent; color: var(--text-3);
+      font-family: 'Silkscreen', monospace; font-size: 0.64rem; cursor: pointer; border-radius: 2px;
     }
     .view-tab.active { background: var(--honey); color: var(--honey-ink); }
 
-    .top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
+    .top-right { display: flex; align-items: center; gap: 7px; flex-shrink: 0; flex-wrap: wrap; }
+    .mob-only { display: none; }
 
-    /* 3-Pane Studio Grid */
-    .studio-grid {
-      display: grid;
-      grid-template-columns: 276px minmax(0, 1fr) 360px;
-      flex: 1; min-height: 0; overflow: hidden;
-    }
-
-    .pane {
-      display: flex; flex-direction: column; min-height: 0; overflow: hidden;
-      background: var(--bg-panel);
-    }
+    /* 3-Pane Workstation */
+    .studio-grid { display: grid; grid-template-columns: 274px minmax(0, 1fr) 372px; flex: 1; min-height: 0; overflow: hidden; }
+    .pane { display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg-panel); }
     .pane-left { border-right: 2px solid var(--border); }
     .pane-center { background: var(--bg-app); }
     .pane-right { border-left: 2px solid var(--border); }
-
     .pane-head {
-      padding: 9px 12px; border-bottom: 2px solid var(--border);
-      display: flex; align-items: center; justify-content: space-between;
-      font-family: 'Silkscreen', monospace; font-size: 0.68rem; color: var(--text-2);
+      padding: 8px 12px; border-bottom: 2px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-family: 'Silkscreen', monospace; font-size: 0.66rem; color: var(--text-2);
       flex-shrink: 0; background: var(--bg-panel);
     }
-    .pane-scroll { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 14px; }
+    .pane-scroll { flex: 1; overflow-y: auto; padding: 11px; display: flex; flex-direction: column; gap: 13px; }
 
-    /* Left Pane Controls */
+    /* Controls */
     .sec-tag {
-      font-family: 'Silkscreen', monospace; font-size: 0.62rem; color: var(--text-3);
-      margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;
+      font-family: 'Silkscreen', monospace; font-size: 0.6rem; color: var(--text-3);
+      margin-bottom: 5px; display: flex; align-items: center; justify-content: space-between;
     }
-    .seg-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .seg-row, .dur-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
     .seg-btn {
       padding: 6px 4px; border: 2px solid var(--border); background: var(--bg-card);
-      color: var(--text-2); font-size: 0.68rem; font-weight: 600; border-radius: 3px; cursor: pointer;
+      color: var(--text-2); font-size: 0.67rem; font-weight: 600; border-radius: 3px; cursor: pointer;
       text-align: center; transition: all 0.12s;
     }
     .seg-btn:hover { border-color: var(--border-hi); color: var(--text); }
     .seg-btn.active { border-color: var(--honey); background: var(--honey-dim); color: var(--honey); }
 
-    .dur-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
     .ctrl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-    .ctrl label { display: block; font-size: 0.69rem; color: var(--text-3); margin-bottom: 4px; font-weight: 600; }
+    .ctrl label { display: block; font-size: 0.68rem; color: var(--text-3); margin-bottom: 3px; font-weight: 600; }
     .ctrl select {
-      width: 100%; height: 30px; padding: 0 7px;
-      border: 2px solid var(--border); background: var(--bg-card); color: var(--text);
-      font-size: 0.73rem; border-radius: 3px; outline: none;
+      width: 100%; height: 30px; padding: 0 7px; border: 2px solid var(--border);
+      background: var(--bg-card); color: var(--text); font-size: 0.72rem; border-radius: 3px; outline: none;
     }
     .ctrl select:focus { border-color: var(--honey); }
 
-    /* Shot Bin Cards */
+    /* Shot Bin */
     .shot-bin-card {
       padding: 8px 9px; border: 2px solid var(--border); background: var(--bg-card);
-      border-radius: 4px; cursor: pointer; transition: all 0.14s;
+      border-radius: 4px; cursor: pointer; transition: all 0.13s;
     }
     .shot-bin-card:hover { border-color: var(--honey); transform: translateX(2px); }
+    .shot-bin-card.selected { border-color: var(--honey); background: var(--honey-dim); }
     .shot-bin-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
     .shot-badge {
-      font-family: 'JetBrains Mono', monospace; font-size: 0.62rem;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.6rem;
       padding: 1px 5px; border-radius: 2px; background: var(--honey-dim); color: var(--honey);
       border: 1px solid var(--honey);
     }
 
-    /* =========================================================================
-       CENTER STAGE: MONITOR + HUMANISTIC PIXEL-BEE FLOOR + NLE TIMELINE
-       ========================================================================= */
-    .monitor-wrap {
-      flex: 1; min-height: 0; padding: 14px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto;
-    }
-
+    /* Center Monitor & Pixel-Bee Floor */
+    .monitor-wrap { flex: 1; min-height: 0; padding: 12px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
     .monitor-screen {
-      position: relative; width: 100%; min-height: 320px;
-      border: 2px solid var(--border-hi); background: #0c0b09;
+      position: relative; width: 100%; min-height: 325px;
+      border: 2px solid var(--border-hi); background: var(--monitor-bg);
       box-shadow: 5px 5px 0 var(--pixel-shadow); border-radius: 4px;
       overflow: hidden; display: flex; flex-direction: column;
     }
-
-    /* Live Humanistic Pixel-Bee Studio Floor */
-    .bee-floor-grid {
-      display: grid; grid-template-columns: 230px minmax(0, 1fr);
-      flex: 1; min-height: 310px; position: relative;
-    }
-
-    .bee-portrait-box {
-      position: relative; border-right: 2px solid var(--border); background: #0e0d0b; overflow: hidden;
-    }
+    .bee-floor-grid { display: grid; grid-template-columns: 224px minmax(0, 1fr); flex: 1; min-height: 325px; }
+    .bee-portrait-box { position: relative; border-right: 2px solid var(--border); background: #0e0d0b; overflow: hidden; }
     .bee-portrait-box img {
       position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
       opacity: 0; transform: scale(1.04); transition: opacity 0.55s ease, transform 4s ease-out;
     }
     .bee-portrait-box img.active { opacity: 1; transform: scale(1); }
-
     .bee-portrait-tag {
-      position: absolute; left: 8px; bottom: 8px; right: 8px;
-      padding: 5px 8px; background: rgba(14, 13, 11, 0.88);
-      border: 2px solid var(--honey); border-radius: 3px;
-      font-family: 'Silkscreen', monospace; font-size: 0.62rem; color: var(--honey);
+      position: absolute; left: 8px; bottom: 8px; right: 8px; padding: 5px 8px;
+      background: rgba(14, 13, 11, 0.9); border: 2px solid var(--honey); border-radius: 3px;
+      font-family: 'Silkscreen', monospace; font-size: 0.6rem; color: var(--honey);
       display: flex; align-items: center; justify-content: space-between;
     }
 
-    .floor-canvas-wrap {
-      position: relative; display: flex; flex-direction: column; background: #100f0d;
+    .floor-canvas-wrap { display: flex; flex-direction: column; background: #100f0d; min-width: 0; }
+    #studioCanvas { width: 100%; height: 220px; display: block; image-rendering: pixelated; cursor: pointer; }
+
+    /* Real 4-Step Pipeline Progress Bar */
+    .pipe-steps { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 2px solid var(--border); background: var(--bg-app); }
+    .pipe-step {
+      padding: 6px 8px; border-right: 1px solid var(--border);
+      font-family: 'Silkscreen', monospace; font-size: 0.58rem; color: var(--text-3);
+      display: flex; align-items: center; justify-content: space-between;
     }
-    #studioCanvas {
-      width: 100%; height: 225px; display: block; image-rendering: pixelated;
-    }
+    .pipe-step:last-child { border-right: none; }
+    .pipe-step.done { color: var(--mint); background: var(--mint-dim); }
+    .pipe-step.active { color: var(--honey); background: var(--honey-dim); }
 
     .floor-telemetry {
-      padding: 10px 14px; border-top: 2px solid var(--border);
-      background: var(--bg-panel); display: flex; flex-direction: column; gap: 8px;
+      padding: 9px 12px; border-top: 2px solid var(--border); background: var(--bg-panel);
+      display: flex; flex-direction: column; gap: 7px;
     }
     .tele-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    .worker-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .live-log-pill {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--honey);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 440px;
+    }
+    .worker-pills { display: flex; gap: 5px; flex-wrap: wrap; }
     .worker-pill {
-      font-family: 'JetBrains Mono', monospace; font-size: 0.65rem;
-      padding: 2px 7px; border: 1px solid var(--border-hi); border-radius: 3px;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.62rem;
+      padding: 2px 6px; border: 1px solid var(--border-hi); border-radius: 3px;
       background: var(--bg-card); color: var(--text-2);
     }
     .worker-pill.hot { border-color: var(--honey); color: var(--honey); background: var(--honey-dim); }
     .worker-pill.sub { border-color: var(--sky); color: var(--sky); background: var(--sky-dim); }
 
-    /* Cinema Video Player inside Monitor */
-    .cinema-stage video {
-      width: 100%; max-height: 380px; background: #000; display: block;
-    }
+    /* Cinema Player */
+    .cinema-stage video { width: 100%; max-height: 390px; background: #000; display: block; }
     .cinema-controls {
-      padding: 9px 12px; border-top: 2px solid var(--border); background: var(--bg-panel);
+      padding: 8px 12px; border-top: 2px solid var(--border); background: var(--bg-panel);
       display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
     }
 
-    /* Idle Studio Welcome inside Monitor */
+    /* Idle Studio Stage (Theme-safe!) */
     .idle-stage {
-      display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 18px;
+      display: grid; grid-template-columns: 204px minmax(0, 1fr); gap: 18px;
       padding: 20px; align-items: center; flex: 1;
-      background: linear-gradient(135deg, #161411, #0f0e0c);
+      background: linear-gradient(135deg, var(--idle-a), var(--idle-b));
     }
     .idle-art {
-      width: 210px; height: 210px; border: 2px solid var(--honey); border-radius: 4px;
+      width: 204px; height: 204px; border: 2px solid var(--honey); border-radius: 4px;
       overflow: hidden; box-shadow: 4px 4px 0 var(--pixel-shadow);
       animation: floatPx 4s ease-in-out infinite;
     }
@@ -314,89 +283,86 @@
     }
     .tpl-card:hover { border-color: var(--honey); transform: translateY(-2px); }
 
-    /* =========================================================================
-       BOTTOM MULTI-TRACK NLE TIMELINE (UTOPAI-STYLE)
-       ========================================================================= */
-    .timeline-dock {
-      height: 162px; flex-shrink: 0; border-top: 2px solid var(--border);
-      background: var(--bg-panel); display: flex; flex-direction: column;
+    /* Selected Shot Inspector Strip */
+    .shot-inspector {
+      display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 8px 12px; border: 2px solid var(--honey); background: var(--bg-panel);
+      border-radius: 4px; box-shadow: 3px 3px 0 var(--pixel-shadow);
     }
+    .shot-inspector.open { display: flex; }
+
+    /* Multi-Track NLE Timeline with Real Playhead */
+    .timeline-dock { height: 164px; flex-shrink: 0; border-top: 2px solid var(--border); background: var(--bg-panel); display: flex; flex-direction: column; }
     .tl-ruler {
       height: 24px; padding: 0 12px; border-bottom: 1px solid var(--border);
       display: flex; align-items: center; justify-content: space-between;
-      font-family: 'JetBrains Mono', monospace; font-size: 0.66rem; color: var(--text-3);
+      font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; color: var(--text-3);
       background: var(--bg-app);
     }
-    .tl-tracks { flex: 1; overflow-x: auto; overflow-y: hidden; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
+    .tl-tracks { position: relative; flex: 1; overflow-x: auto; overflow-y: hidden; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
     .tl-row { display: flex; align-items: center; gap: 8px; height: 34px; }
-    .tl-label {
-      width: 64px; flex-shrink: 0; font-family: 'Silkscreen', monospace; font-size: 0.6rem;
-      color: var(--text-3); text-align: right;
-    }
+    .tl-label { width: 64px; flex-shrink: 0; font-family: 'Silkscreen', monospace; font-size: 0.58rem; color: var(--text-3); text-align: right; }
     .tl-lane {
-      flex: 1; height: 100%; background: var(--bg-app); border: 1px solid var(--border);
+      position: relative; flex: 1; height: 100%; background: var(--bg-app); border: 1px solid var(--border);
       border-radius: 3px; display: flex; align-items: center; gap: 4px; padding: 3px; overflow: hidden;
     }
     .tl-clip {
       height: 100%; border-radius: 2px; padding: 0 7px;
       display: flex; align-items: center; justify-content: space-between; gap: 4px;
-      font-family: 'JetBrains Mono', monospace; font-size: 0.64rem;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.63rem;
       overflow: hidden; white-space: nowrap; cursor: pointer;
       border: 1.5px solid var(--honey); background: var(--honey-dim); color: var(--text);
-      transition: filter 0.15s;
+      transition: filter 0.14s, border-color 0.14s;
     }
     .tl-clip:hover { filter: brightness(1.18); }
+    .tl-clip.selected { border-color: #ffffff; box-shadow: 0 0 0 1px var(--honey); }
     .tl-clip.diagram { border-color: var(--sky); background: var(--sky-dim); }
     .tl-clip.audio { border-color: var(--mint); background: var(--mint-dim); }
+    .tl-playhead {
+      position: absolute; top: 0; bottom: 0; width: 2px; background: var(--honey-hi);
+      box-shadow: 0 0 6px var(--honey); pointer-events: none; z-index: 5; left: 0%; display: none;
+    }
 
-    /* =========================================================================
-       RIGHT PANE: LIVE AGENT DIRECTOR CONSOLE
-       ========================================================================= */
-    .chat-feed { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+    /* Right Pane: Live Director Agent Console */
+    .chat-feed { flex: 1; overflow-y: auto; padding: 11px; display: flex; flex-direction: column; gap: 10px; }
     .chat-msg {
-      padding: 10px 12px; border: 2px solid var(--border); border-radius: 4px;
-      background: var(--bg-card); font-size: 0.8rem; line-height: 1.52;
+      padding: 9px 11px; border: 2px solid var(--border); border-radius: 4px;
+      background: var(--bg-card); font-size: 0.79rem; line-height: 1.5;
     }
     .chat-msg.user { border-color: var(--border-hi); background: var(--bg-hover); }
     .chat-msg.err { border-color: var(--rose); color: var(--rose); }
     .chat-meta {
       display: flex; align-items: center; justify-content: space-between;
-      font-family: 'Silkscreen', monospace; font-size: 0.6rem; color: var(--text-3);
-      margin-bottom: 5px;
+      font-family: 'Silkscreen', monospace; font-size: 0.58rem; color: var(--text-3); margin-bottom: 4px;
     }
-
-    .md-lite h1, .md-lite h2, .md-lite h3 { font-family: 'Silkscreen', monospace; font-size: 0.74rem; color: var(--honey); margin: 10px 0 4px; }
+    .md-lite h1, .md-lite h2, .md-lite h3 { font-family: 'Silkscreen', monospace; font-size: 0.72rem; color: var(--honey); margin: 9px 0 4px; }
     .md-lite p { margin: 4px 0; color: var(--text-2); }
+    .md-lite blockquote { margin: 5px 0; padding: 4px 8px; border-left: 2px solid var(--honey); background: var(--honey-dim); color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 0.69rem; }
     .md-lite strong { color: var(--text); }
     .md-lite a { color: var(--honey); word-break: break-all; }
-    .md-lite pre {
-      background: var(--bg-app); border: 1px solid var(--border); padding: 8px;
-      font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; overflow-x: auto; border-radius: 3px;
-    }
-    .md-lite table { width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', monospace; font-size: 0.66rem; margin: 6px 0; }
-    .md-lite th, .md-lite td { padding: 4px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+    .md-lite pre { background: var(--bg-app); border: 1px solid var(--border); padding: 7px; font-family: 'JetBrains Mono', monospace; font-size: 0.67rem; overflow-x: auto; border-radius: 3px; }
+    .md-lite table { width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; margin: 6px 0; }
+    .md-lite th, .md-lite td { padding: 3px 5px; border-bottom: 1px solid var(--border); text-align: left; }
 
-    .quick-chips { display: flex; gap: 5px; flex-wrap: wrap; padding: 6px 12px 0; }
+    .quick-chips { display: flex; gap: 5px; flex-wrap: wrap; padding: 6px 11px 0; }
     .q-chip {
-      padding: 3px 8px; border: 1px solid var(--border-hi); background: var(--bg-card);
-      color: var(--text-2); font-size: 0.68rem; border-radius: 3px; cursor: pointer;
+      padding: 3px 7px; border: 1px solid var(--border-hi); background: var(--bg-card);
+      color: var(--text-2); font-size: 0.67rem; border-radius: 3px; cursor: pointer;
     }
     .q-chip:hover { border-color: var(--honey); color: var(--honey); }
 
-    .composer {
-      padding: 10px 12px 12px; border-top: 2px solid var(--border); background: var(--bg-panel);
-    }
+    .composer { padding: 9px 11px 11px; border-top: 2px solid var(--border); background: var(--bg-panel); }
     .composer textarea {
       width: 100%; border: 2px solid var(--border-hi); background: var(--bg-app); color: var(--text);
-      border-radius: 4px; padding: 9px 10px; font-family: inherit; font-size: 0.82rem;
-      resize: none; outline: none; max-height: 130px;
+      border-radius: 4px; padding: 8px 10px; font-family: inherit; font-size: 0.81rem;
+      resize: none; outline: none; max-height: 120px;
     }
     .composer textarea:focus { border-color: var(--honey); }
     .composer-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 7px; gap: 6px; }
 
-    /* Storyboard & Inspect Full Views */
-    .sb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-    .sb-card { padding: 12px; border: 2px solid var(--border); background: var(--bg-card); border-radius: 4px; box-shadow: 3px 3px 0 var(--pixel-shadow); }
+    /* Storyboard & Inspect Views */
+    .sb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 11px; }
+    .sb-card { padding: 11px; border: 2px solid var(--border); background: var(--bg-card); border-radius: 4px; box-shadow: 3px 3px 0 var(--pixel-shadow); }
 
     /* Lightbox & Toast */
     .lightbox { position: fixed; inset: 0; background: rgba(8, 7, 6, 0.92); display: none; align-items: center; justify-content: center; z-index: 80; padding: 20px; }
@@ -406,7 +372,7 @@
     .toasts { position: fixed; bottom: 16px; right: 16px; display: flex; flex-direction: column; gap: 6px; z-index: 90; pointer-events: none; }
     .toast {
       pointer-events: auto; padding: 8px 12px; border: 2px solid var(--border-hi);
-      background: var(--bg-card); color: var(--text); font-size: 0.75rem;
+      background: var(--bg-card); color: var(--text); font-size: 0.74rem;
       box-shadow: 3px 3px 0 var(--pixel-shadow); border-radius: 4px;
     }
     .toast.ok { border-color: var(--mint); color: var(--mint); }
@@ -415,10 +381,11 @@
     @keyframes floatPx { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 
     @media (max-width: 1120px) {
+      .mob-only { display: inline-flex; }
       .studio-grid { grid-template-columns: 1fr; }
       .pane-left, .pane-right { display: none; }
       .pane-left.mob-open, .pane-right.mob-open {
-        display: flex; position: fixed; inset: 54px 0 0 0; z-index: 50;
+        display: flex; position: fixed; inset: 54px 0 0 0; z-index: 55;
       }
       .bee-floor-grid, .idle-stage { grid-template-columns: 1fr; }
       .template-row { grid-template-columns: 1fr; }
@@ -427,18 +394,18 @@
 </head>
 <body>
   <div class="shell">
-    <!-- ==================== TOP STUDIO BAR ==================== -->
     <header class="topbar">
       <div class="brand-cluster">
         <div class="brand-avatar">
           <img src="assets/pixel-bee-editor.webp" class="pixel-art" alt="Polli-Video-Director" />
         </div>
         <div>
-          <input class="proj-title-input" id="projectTitle" value="POLLI_CUT_01" aria-label="Project title" />
-          <div class="mono" style="font-size:0.64rem; color:var(--text-3); padding-left:5px;">
-            v4.0 · GPT-6.1 Terra · MAI 2.7 Flash · Max 30m
+          <input class="proj-title-input" id="projectTitle" value="POLLI_CUT_01" aria-label="Project title" onchange="renameCurrentProject(this.value)" />
+          <div class="mono" style="font-size:0.62rem; color:var(--text-3); padding-left:5px;">
+            v7.0 · Dynamic GPT-6.1 Terra · MAI 2.7 Flash · Max 30m
           </div>
         </div>
+        <select class="proj-select" id="projectSwitcher" aria-label="Switch project" onchange="switchProject(this.value)"></select>
         <div class="view-tabs" role="tablist">
           <button class="view-tab active" data-view="studio" onclick="setView('studio', this)">STUDIO</button>
           <button class="view-tab" data-view="storyboard" onclick="setView('storyboard', this)">SHOTS</button>
@@ -447,12 +414,14 @@
       </div>
 
       <div class="top-right">
-        <button class="px-btn" id="foleyBtn" onclick="toggleFoley()" title="Subtle studio sound effects">SFX: OFF</button>
-        <button class="px-btn" onclick="toggleTheme()" title="Switch light / dark pixel theme"><span id="themeTxt">LIGHT</span></button>
+        <button class="px-btn mob-only" onclick="toggleDrawer('leftPane')">SETUP</button>
+        <button class="px-btn mob-only" onclick="toggleDrawer('rightPane')">AGENT</button>
+        <button class="px-btn" id="foleyBtn" onclick="toggleFoley()" title="Studio sound effects">SFX: OFF</button>
+        <button class="px-btn" onclick="toggleTheme()" title="Switch light / dark theme"><span id="themeTxt">LIGHT</span></button>
         <button class="px-btn" onclick="exportSession()">EXPORT</button>
-        <button class="px-btn" onclick="resetSession()">NEW</button>
-        <!-- HIGH-CONTRAST BYOP CONNECT FRAME (ZERO SK_ INPUT, POPS IN DARK MODE!) -->
+        <button class="px-btn" onclick="createNewProject()">+ NEW</button>
         <div class="connect-frame">
+          <span class="conn-dot" id="connDot" title="Pollinations connection status"></span>
           <polli-connect
             id="polliConnect"
             app-key="pk_j305xsSlA379CqjZ"
@@ -465,42 +434,41 @@
       </div>
     </header>
 
-    <!-- ==================== 3-PANE WORKSTATION ==================== -->
     <div class="studio-grid">
-      <!-- LEFT PANE: PRODUCTION CONTROLS + LIVE SHOT BIN -->
+      <!-- LEFT PANE -->
       <aside class="pane pane-left" id="leftPane">
         <div class="pane-head">
           <span>PRODUCTION SETUP</span>
-          <span class="mono" id="estBadge" style="color:var(--honey);">~$0.015</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="mono" id="estBadge" style="color:var(--honey);">~$0.015</span>
+            <button class="px-btn mob-only" style="height:22px;padding:0 6px;" onclick="toggleDrawer('leftPane')">×</button>
+          </div>
         </div>
         <div class="pane-scroll">
-          <!-- Mode -->
           <div>
-            <div class="sec-tag"><span>ENGINE MODE</span></div>
+            <div class="sec-tag"><span>ENGINE MODE</span><span style="color:var(--mint);" id="modeHint">BUDGET $0 VID</span></div>
             <div class="seg-row">
               <button class="seg-btn active" data-mode="image-only" onclick="setMode('image-only', this)">Image-Only</button>
-              <button class="seg-btn" data-mode="dry-run" onclick="setMode('dry-run', this)">Dry-Run</button>
-              <button class="seg-btn" data-mode="video" onclick="setMode('video', this)">AI Video</button>
+              <button class="seg-btn" data-mode="dynamic" onclick="setMode('dynamic', this)">Dynamic</button>
             </div>
           </div>
 
-          <!-- Target Duration up to 30m -->
           <div>
             <div class="sec-tag">
               <span>TARGET LENGTH</span>
-              <span id="subagentHint" style="color:var(--sky);">1 CHAPTER</span>
+              <span id="subagentHint" style="color:var(--sky);">AI DECIDES</span>
             </div>
             <div class="dur-row">
-              <button class="seg-btn active" data-dur="15s" onclick="setDuration('15s', this)">15s</button>
+              <button class="seg-btn active" data-dur="auto" onclick="setDuration('auto', this)">Auto</button>
+              <button class="seg-btn" data-dur="15s" onclick="setDuration('15s', this)">15s</button>
               <button class="seg-btn" data-dur="30s" onclick="setDuration('30s', this)">30s</button>
-              <button class="seg-btn" data-dur="1m" onclick="setDuration('1m', this)">1 min</button>
-              <button class="seg-btn" data-dur="5m" onclick="setDuration('5m', this)">5 min</button>
-              <button class="seg-btn" data-dur="15m" onclick="setDuration('15m', this)">15 min</button>
-              <button class="seg-btn" data-dur="30m" onclick="setDuration('30m', this)">30 min</button>
+              <button class="seg-btn" data-dur="1m" onclick="setDuration('1m', this)">1m</button>
+              <button class="seg-btn" data-dur="5m" onclick="setDuration('5m', this)">5m</button>
+              <button class="seg-btn" data-dur="15m" onclick="setDuration('15m', this)">15m</button>
+              <button class="seg-btn" data-dur="30m" onclick="setDuration('30m', this)">30m</button>
             </div>
           </div>
 
-          <!-- Heavy Computer MCP Toggle (Auto by default — AI decides!) -->
           <div>
             <div class="sec-tag">
               <span>COMPUTER MCP</span>
@@ -513,11 +481,10 @@
             </div>
           </div>
 
-          <!-- Camera & Audio -->
           <div class="ctrl-grid">
             <div class="ctrl">
               <label for="optAspect">Aspect</label>
-              <select id="optAspect" onchange="syncFlagPreview()">
+              <select id="optAspect" onchange="syncPrefPreview()">
                 <option value="16:9">16:9 Wide</option>
                 <option value="9:16">9:16 Vertical</option>
                 <option value="1:1">1:1 Square</option>
@@ -525,7 +492,8 @@
             </div>
             <div class="ctrl">
               <label for="optVoice">Voice</label>
-              <select id="optVoice" onchange="syncFlagPreview()">
+              <select id="optVoice" onchange="syncPrefPreview()">
+                <option value="auto" selected>Auto (AI Casts)</option>
                 <option value="harper">Harper (US)</option>
                 <option value="grant">Grant (US)</option>
                 <option value="emily">Emily (UK)</option>
@@ -537,113 +505,159 @@
             </div>
             <div class="ctrl" style="grid-column:span 2;">
               <label for="optImageModel">Image Model</label>
-              <select id="optImageModel" onchange="syncFlagPreview()">
+              <select id="optImageModel" onchange="syncPrefPreview()">
                 <option value="mai">MAI Image 2.7 Flash (Default)</option>
                 <option value="moss">MOSS Image</option>
                 <option value="flux">Flux Schnell</option>
               </select>
             </div>
+            <div class="ctrl">
+              <label for="optSubStyle">Subtitles</label>
+              <select id="optSubStyle" onchange="syncPrefPreview()">
+                <option value="none">Off (.srt only)</option>
+                <option value="youtube_bold" selected>YouTube Bold</option>
+                <option value="cinematic">Cinematic</option>
+                <option value="neon_box">Neon Box</option>
+                <option value="minimal_lower">Minimal Lower</option>
+                <option value="karaoke_gold">Karaoke Gold</option>
+              </select>
+            </div>
+            <div class="ctrl">
+              <label for="optSubPos">Sub Pos / Size</label>
+              <div style="display:flex; gap:4px;">
+                <select id="optSubPos" onchange="syncPrefPreview()" style="flex:1;">
+                  <option value="bottom" selected>Btm</option>
+                  <option value="center">Mid</option>
+                  <option value="top">Top</option>
+                </select>
+                <select id="optSubSize" onchange="syncPrefPreview()" style="flex:1;">
+                  <option value="sm">SM</option>
+                  <option value="md" selected>MD</option>
+                  <option value="lg">LG</option>
+                </select>
+              </div>
+            </div>
+            <div class="ctrl" style="grid-column:span 2;">
+              <label for="optResearch">Exa Live Web Research</label>
+              <select id="optResearch" onchange="syncPrefPreview()">
+                <option value="off" selected>AI Decides (Auto Tool)</option>
+                <option value="auto">Always Ground via Exa MCP</option>
+              </select>
+            </div>
           </div>
 
-          <!-- Reference Media Bin -->
+          <div>
+            <div class="sec-tag">
+              <span>DESIGN.MD FLAVOR</span>
+              <div style="display:flex; gap:4px;">
+                <button class="q-chip" onclick="document.getElementById('designMdFile').click()">+ .md</button>
+                <button class="q-chip" onclick="draftDesignMd()">AI Draft</button>
+              </div>
+            </div>
+            <input type="file" id="designMdFile" accept=".md,.txt,text/markdown,text/plain" style="display:none;" onchange="loadDesignMdFile(event)" />
+            <textarea id="designMdInput" rows="2" oninput="saveDesignMd(this.value)" placeholder="Optional DESIGN.md style rules (palette, pacing, hooks, PiP, subtitle vibe)..." style="width:100%; background:var(--bg-0); color:var(--text-1); border:1px solid var(--border); border-radius:4px; padding:6px; font-family:var(--mono); font-size:0.65rem; resize:vertical;"></textarea>
+          </div>
+
           <div>
             <div class="sec-tag">
               <span>REFERENCE BIN</span>
               <button class="q-chip" onclick="document.getElementById('fileInput').click()">+ Upload</button>
             </div>
             <input type="file" id="fileInput" accept="image/*,video/*,audio/*" style="display:none;" onchange="uploadRef(event)" />
-            <div id="refBin" class="mono" style="font-size:0.68rem; color:var(--text-3);">No references attached.</div>
+            <div id="refBin" class="mono" style="font-size:0.67rem; color:var(--text-3);">No references attached.</div>
           </div>
 
-          <!-- Live Parsed Shot List -->
           <div>
             <div class="sec-tag">
               <span>SHOT BREAKDOWN</span>
               <span id="shotCountBadge">0 SHOTS</span>
             </div>
             <div id="shotBin" style="display:flex; flex-direction:column; gap:6px;">
-              <div class="mono" style="font-size:0.68rem; color:var(--text-3);">Shots appear here once planned.</div>
+              <div class="mono" style="font-size:0.67rem; color:var(--text-3);">Shots appear here live as Stage 1 plans them.</div>
             </div>
           </div>
         </div>
       </aside>
 
-      <!-- CENTER PANE: SCREENING MONITOR + PIXEL-BEE FLOOR + NLE TIMELINE -->
+      <!-- CENTER PANE -->
       <main class="pane pane-center">
-        <div class="monitor-wrap" id="centerStage"></div>
+        <div class="monitor-wrap">
+          <div id="centerStage"></div>
+          <div class="shot-inspector" id="shotInspector"></div>
+        </div>
 
-        <!-- Multi-Track NLE Timeline Dock -->
         <div class="timeline-dock">
           <div class="tl-ruler">
             <span class="px-font" style="color:var(--honey);">TIMELINE · 24 FPS</span>
-            <span id="tlDuration">00:00:00:00</span>
+            <span id="tlDuration">00:00:00:00 / 00:00:00:00</span>
             <span id="tlEngineTag">AUTO MCP · IMAGE-ONLY</span>
           </div>
           <div class="tl-tracks">
             <div class="tl-row">
               <div class="tl-label">V1 CUT</div>
               <div class="tl-lane" id="tlVideoLane">
-                <span class="mono" style="font-size:0.66rem; color:var(--text-3); padding-left:8px;">Ready for shot plan...</span>
+                <div class="tl-playhead" id="playheadV"></div>
+                <span class="mono" style="font-size:0.65rem; color:var(--text-3); padding-left:8px;">Ready for shot plan...</span>
               </div>
             </div>
             <div class="tl-row">
               <div class="tl-label">A1 VOX</div>
               <div class="tl-lane" id="tlAudioLane">
-                <span class="mono" style="font-size:0.66rem; color:var(--text-3); padding-left:8px;">44.1 kHz MAI Voice track</span>
+                <div class="tl-playhead" id="playheadA"></div>
+                <span class="mono" style="font-size:0.65rem; color:var(--text-3); padding-left:8px;">44.1 kHz MAI Voice track</span>
               </div>
             </div>
             <div class="tl-row">
               <div class="tl-label">QA / SUB</div>
               <div class="tl-lane" id="tlQaLane">
-                <span class="mono" style="font-size:0.66rem; color:var(--text-3); padding-left:8px;">GPT-6.1 Terra 6-point Vision QA + .srt</span>
+                <span class="mono" style="font-size:0.65rem; color:var(--text-3); padding-left:8px;">GPT-6.1 Terra 6-point Vision QA + .srt</span>
               </div>
             </div>
           </div>
         </div>
       </main>
 
-      <!-- RIGHT PANE: LIVE DIRECTOR AGENT CONSOLE -->
+      <!-- RIGHT PANE -->
       <aside class="pane pane-right" id="rightPane">
         <div class="pane-head">
           <span>DIRECTOR AGENT</span>
-          <span class="mono" id="agentStateTag" style="color:var(--mint);">READY</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="mono" id="agentStateTag" style="color:var(--mint);">READY</span>
+            <button class="px-btn mob-only" style="height:22px;padding:0 6px;" onclick="toggleDrawer('rightPane')">×</button>
+          </div>
         </div>
         <div class="chat-feed" id="chatFeed"></div>
         <div class="quick-chips">
           <button class="q-chip" onclick="quickPrompt('give me video link')">Video Link ($0)</button>
+          <button class="q-chip" onclick="quickPrompt('Plan a storyboard first without rendering')">Plan Only</button>
           <button class="q-chip" onclick="quickPrompt('go')">Go / Render</button>
-          <button class="q-chip" onclick="quickPrompt('Make shot 2 brighter and higher contrast')">Brighten Shot 2</button>
+          <button class="q-chip" onclick="prefillPrompt('Search the web via Exa for ')">Exa Search</button>
         </div>
         <div class="composer">
-          <textarea id="promptInput" rows="3" placeholder="Direct your film — describe scenes, pacing, chapters, or follow-up notes..."></textarea>
+          <textarea id="promptInput" rows="3" placeholder="Chat naturally, ask for links/ideas, or direct a film — GPT-6.1 Terra decides when to reply vs run the pipeline..."></textarea>
           <div class="composer-foot">
-            <span class="mono" id="flagPreview" style="font-size:0.63rem; color:var(--text-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">--image-only --duration=15s</span>
-            <button class="px-btn honey" id="sendBtn" onclick="sendPrompt()">DIRECT ▶</button>
+            <span class="mono" id="prefPreview" style="font-size:0.62rem; color:var(--text-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">15s · image-only · auto MCP</span>
+            <button class="px-btn honey" id="sendBtn" onclick="sendPrompt()">SEND ▶</button>
           </div>
         </div>
       </aside>
     </div>
   </div>
 
-  <!-- Lightbox -->
   <div class="lightbox" id="lightbox" onclick="closeLightbox()">
     <img id="lightboxImg" src="" alt="QA Contact Sheet" onclick="event.stopPropagation()" />
   </div>
-
-  <!-- Toasts -->
   <div class="toasts" id="toasts"></div>
 
   <script>
     const AGENT_MODEL = 'community/NamanSoni78/polli-video-director';
     const CHAT_ENDPOINT = 'https://gen.pollinations.ai/v1/chat/completions';
-    const STORE_KEY = 'pvd_studio_v4_state';
+    const PROJECTS_KEY = 'pvd_studio_v5_projects';
 
     const TEMPLATES = [
       {
         title: 'PulseFlow SaaS Launch',
-        dur: '15s',
-        aspect: '16:9',
-        tag: '15s · 16:9',
+        dur: '15s', aspect: '16:9', tag: '15s · 16:9',
         prompt: `Create a crisp 15-second 16:9 dark-mode SaaS launch film for "PulseFlow AI".
 Palette: honey gold & obsidian.
 1. Opening kinetic title: "From Script to Final Cut."
@@ -653,85 +667,84 @@ Palette: honey gold & obsidian.
       },
       {
         title: 'How DNS Works in 40ms',
-        dur: '30s',
-        aspect: '16:9',
-        tag: '30s · AUTO MCP',
+        dur: '30s', aspect: '16:9', tag: '30s · AUTO MCP',
         prompt: `Explain how DNS resolves a domain name in 40 milliseconds with a clear Mermaid network flow diagram (Browser -> Resolver -> Root -> TLD -> Authoritative) and a cached vs cold latency bar chart.`,
       },
       {
         title: 'Solar Sails Mini-Doc',
-        dur: '5m',
-        aspect: '16:9',
-        tag: '5m · SUBAGENTS',
+        dur: '5m', aspect: '16:9', tag: '5m · SUBAGENTS',
         prompt: `Direct a 5-minute documentary on interstellar solar sails — Act 1: radiation pressure physics, Act 2: Breakthrough Starshot laser array diagram, Act 3: deep-space voyage toward Alpha Centauri.`,
       },
     ];
 
     const STAGES = [
-      { key: 'plan', name: 'SCRIPT', img: 'assets/pixel-bee-storyboard.webp', bubble: 'Sketching shots & continuity...', deskX: 0.16 },
-      { key: 'assets', name: 'FRAMES', img: 'assets/pixel-bee-storyboard.webp', bubble: 'Painting MAI 2.7 Flash stills & voice...', deskX: 0.40 },
-      { key: 'edit', name: 'EDIT', img: 'assets/pixel-bee-editor.webp', bubble: 'Cutting 24fps timeline & 44.1kHz mix...', deskX: 0.65 },
-      { key: 'qa', name: 'QA', img: 'assets/pixel-bee-qa.webp', bubble: 'Inspecting frames with GPT-6.1 Terra...', deskX: 0.86 },
-    ];
-
-    const HUMAN_NOTES = [
-      'Checking pacing between beats...',
-      'Matching honey-gold lighting across shots...',
-      'Balancing narration loudness to -16 LUFS...',
-      'Inspecting diagram legibility under the loupe...',
-      'Locking frame-accurate xfade offsets...',
-      'Brewing fresh studio honey while rendering...',
+      { key: 'plan', name: 'SCRIPT', img: 'assets/pixel-bee-storyboard.webp', bubble: 'GPT-6.1 Terra planning shots...', deskX: 0.15 },
+      { key: 'assets', name: 'FRAMES', img: 'assets/pixel-bee-storyboard.webp', bubble: 'Painting MAI 2.7 Flash + Voice...', deskX: 0.39 },
+      { key: 'edit', name: 'EDIT', img: 'assets/pixel-bee-editor.webp', bubble: 'Cutting 24fps timeline + audio...', deskX: 0.64 },
+      { key: 'qa', name: 'QA', img: 'assets/pixel-bee-qa.webp', bubble: '6-point Vision QA inspection...', deskX: 0.86 },
     ];
 
     let state = {
       view: 'studio',
       mode: 'image-only',
-      duration: '15s',
+      duration: 'auto',
+      agentAct: { phase: 'idle', label: 'AUTONOMOUS DIRECTOR ONLINE', detail: 'Give any task — chat, research, draft DESIGN.md, delegate up to 6 subagents, or produce a film.', events: [], subagents: [] },
       heavy: 'auto',
       foley: false,
       apiKey: null,
       busy: false,
+      isProductionRun: false,
       stageIdx: 0,
+      liveLog: 'Thinking with GPT-6.1 Terra...',
+      selectedShotId: null,
       startTs: 0,
+      clapFrames: 0,
       timerId: null,
-      noteIdx: 0,
       rafId: null,
       abortCtrl: null,
       attached: [],
-      messages: [],
-      latestCut: null, // { mp4, srt, sheet, shots[], qaScore, qaSummary, ffmpegCode, rawMd }
+      projects: [],
+      activeProjectId: null,
       blobCache: new Map(),
+      videoDurationSec: 0,
     };
 
-    // =========================================================================
-    // INIT
-    // =========================================================================
+    function currentProject() {
+      let p = state.projects.find((x) => x.id === state.activeProjectId);
+      if (!p) {
+        p = { id: 'proj_' + Date.now(), title: 'POLLI_CUT_01', messages: [], latestCut: null };
+        state.projects.unshift(p);
+        state.activeProjectId = p.id;
+      }
+      return p;
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       initPolliConnect();
-      loadState();
-      syncFlagPreview();
+      loadProjects();
+      syncPrefPreview();
       renderAll();
 
       const input = document.getElementById('promptInput');
       input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
-          e.preventDefault();
-          sendPrompt();
-        }
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendPrompt(); }
       });
     });
 
     function initPolliConnect() {
       const el = document.getElementById('polliConnect');
+      const dot = document.getElementById('connDot');
       if (!el) return;
-      el.addEventListener('change', () => {
+      const syncConn = () => {
         state.apiKey = el.apiKey || null;
-        if (state.apiKey) {
-          playFoley('chime');
-          toast('Connected with Pollinations.', 'ok');
-        }
+        if (dot) dot.classList.toggle('ok', Boolean(state.apiKey));
+      };
+      el.addEventListener('change', () => {
+        syncConn();
+        if (state.apiKey) { playFoley('chime'); toast('Connected with Pollinations.', 'ok'); }
       });
-      setTimeout(() => { if (el.apiKey) state.apiKey = el.apiKey; }, 450);
+      setTimeout(syncConn, 500);
+      setTimeout(syncConn, 1500);
     }
 
     function getApiKey() {
@@ -740,7 +753,7 @@ Palette: honey gold & obsidian.
     }
 
     // =========================================================================
-    // SUBTLE WEBAUDIO FOLEY (CLAPPERBOARD / TICK / CHIME)
+    // FOLEY SFX & THEME
     // =========================================================================
     let audioCtx = null;
     function playFoley(kind) {
@@ -748,32 +761,31 @@ Palette: honey gold & obsidian.
       try {
         audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
         const now = audioCtx.currentTime;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination);
         if (kind === 'clap') {
           osc.type = 'triangle';
-          osc.frequency.setValueAtTime(520, now);
-          osc.frequency.exponentialRampToValueAtTime(140, now + 0.06);
+          osc.frequency.setValueAtTime(560, now);
+          osc.frequency.exponentialRampToValueAtTime(120, now + 0.06);
           gain.gain.setValueAtTime(0.08, now);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
           osc.start(now); osc.stop(now + 0.075);
         } else {
           osc.type = 'sine';
-          osc.frequency.setValueAtTime(kind === 'chime' ? 660 : 440, now);
-          osc.frequency.setValueAtTime(kind === 'chime' ? 880 : 520, now + 0.07);
-          gain.gain.setValueAtTime(0.05, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-          osc.start(now); osc.stop(now + 0.17);
+          osc.frequency.setValueAtTime(kind === 'chime' ? 660 : 460, now);
+          osc.frequency.setValueAtTime(kind === 'chime' ? 880 : 540, now + 0.06);
+          gain.gain.setValueAtTime(0.045, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+          osc.start(now); osc.stop(now + 0.16);
         }
       } catch (_) {}
     }
 
     function toggleFoley() {
       state.foley = !state.foley;
-      document.getElementById('foleyBtn').textContent = state.foley ? 'SFX: ON' : 'SFX: OFF';
-      document.getElementById('foleyBtn').classList.toggle('active', state.foley);
+      const b = document.getElementById('foleyBtn');
+      b.textContent = state.foley ? 'SFX: ON' : 'SFX: OFF';
+      b.classList.toggle('active', state.foley);
       if (state.foley) playFoley('chime');
     }
 
@@ -784,8 +796,82 @@ Palette: honey gold & obsidian.
       document.getElementById('themeTxt').textContent = next === 'dark' ? 'LIGHT' : 'DARK';
     }
 
+    function toggleDrawer(id) {
+      const other = id === 'leftPane' ? 'rightPane' : 'leftPane';
+      document.getElementById(other)?.classList.remove('mob-open');
+      document.getElementById(id)?.classList.toggle('mob-open');
+    }
+
     // =========================================================================
-    // CONTROLS & FLAGS
+    // PROJECTS & STORAGE
+    // =========================================================================
+    function loadProjects() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(PROJECTS_KEY) || 'null');
+        if (saved && Array.isArray(saved.projects) && saved.projects.length) {
+          state.projects = saved.projects;
+          state.activeProjectId = saved.activeProjectId || saved.projects[0].id;
+        } else {
+          state.projects = [{ id: 'proj_' + Date.now(), title: 'POLLI_CUT_01', messages: [], latestCut: null }];
+          state.activeProjectId = state.projects[0].id;
+        }
+      } catch (_) {
+        state.projects = [{ id: 'proj_' + Date.now(), title: 'POLLI_CUT_01', messages: [], latestCut: null }];
+        state.activeProjectId = state.projects[0].id;
+      }
+      renderProjectSwitcher();
+    }
+
+    function saveProjects() {
+      try {
+        localStorage.setItem(PROJECTS_KEY, JSON.stringify({
+          activeProjectId: state.activeProjectId,
+          projects: state.projects.slice(0, 12),
+        }));
+      } catch (_) {}
+    }
+
+    function renderProjectSwitcher() {
+      const sel = document.getElementById('projectSwitcher');
+      const cur = currentProject();
+      document.getElementById('projectTitle').value = cur.title;
+      sel.innerHTML = state.projects.map((p) =>
+        `<option value="${escAttr(p.id)}" ${p.id === cur.id ? 'selected' : ''}>${esc(p.title)}${p.latestCut?.mp4 ? ' ★' : ''}</option>`
+      ).join('');
+    }
+
+    function switchProject(id) {
+      if (state.busy) abortRun();
+      state.activeProjectId = id;
+      state.selectedShotId = null;
+      saveProjects();
+      renderProjectSwitcher();
+      renderAll(true);
+      hydrateVideos();
+    }
+
+    function renameCurrentProject(val) {
+      const clean = val.trim().slice(0, 28) || 'POLLI_CUT';
+      currentProject().title = clean;
+      saveProjects();
+      renderProjectSwitcher();
+    }
+
+    function createNewProject() {
+      if (state.busy) abortRun();
+      const idx = state.projects.length + 1;
+      const p = { id: 'proj_' + Date.now(), title: `POLLI_CUT_${String(idx).padStart(2, '0')}`, messages: [], latestCut: null };
+      state.projects.unshift(p);
+      state.activeProjectId = p.id;
+      state.selectedShotId = null;
+      saveProjects();
+      renderProjectSwitcher();
+      renderAll();
+      toast('Started new project.', 'ok');
+    }
+
+    // =========================================================================
+    // CONTROLS & PREFERENCES (CLEANLY PASSED WITHOUT BREAKING CHAT!)
     // =========================================================================
     function setView(v, btn) {
       state.view = v;
@@ -798,62 +884,125 @@ Palette: honey gold & obsidian.
       state.mode = m;
       document.querySelectorAll('[data-mode]').forEach((b) => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
-      syncFlagPreview();
+      syncPrefPreview();
     }
 
     function setDuration(d, btn) {
       state.duration = d;
       document.querySelectorAll('[data-dur]').forEach((b) => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
-      const sec = parseDurSec(d);
+      const sec = d === 'auto' ? 0 : parseDurSec(d);
       const ch = sec > 45 ? Math.min(6, Math.max(2, Math.ceil(sec / 60))) : 1;
       document.getElementById('subagentHint').textContent = ch > 1 ? `${ch} SUBAGENTS` : '1 CHAPTER';
-      syncFlagPreview();
+      syncPrefPreview();
     }
 
     function setHeavy(h, btn) {
       state.heavy = h;
       document.querySelectorAll('[data-heavy]').forEach((b) => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
-      syncFlagPreview();
+      syncPrefPreview();
     }
 
     function parseDurSec(d) {
       const m = String(d).match(/^(\d+)(s|m)$/);
-      if (!m) return 15;
-      return parseInt(m[1], 10) * (m[2] === 'm' ? 60 : 1);
+      return m ? parseInt(m[1], 10) * (m[2] === 'm' ? 60 : 1) : 15;
     }
 
-    function buildFlags() {
+    function buildStudioPrefsTag() {
       const aspect = document.getElementById('optAspect').value;
       const voice = document.getElementById('optVoice').value;
       const img = document.getElementById('optImageModel').value;
-      const sec = parseDurSec(state.duration);
-      const shots = sec <= 20 ? 3 : sec <= 45 ? 4 : Math.min(18, Math.max(6, Math.round(sec / 15)));
-
-      const f = [];
-      if (state.mode === 'image-only') f.push('--image-only');
-      else if (state.mode === 'dry-run') f.push('--image-only', '--dry-run');
-      else f.push('--mode=video');
-
-      f.push(`--duration=${state.duration}`, `--shots=${shots}`, `--aspect=${aspect}`, `--voice=${voice}`);
-      if (state.heavy !== 'auto') f.push(`--heavy-edit=${state.heavy}`);
-      if (img !== 'mai') f.push(`--image-model=${img}`);
-      return f.join(' ');
+      const subStyle = document.getElementById('optSubStyle').value;
+      const subPos = document.getElementById('optSubPos').value;
+      const subSize = document.getElementById('optSubSize').value;
+      const research = document.getElementById('optResearch').value;
+      const isAuto = state.duration === 'auto';
+      const sec = isAuto ? 20 : parseDurSec(state.duration);
+      const shots = isAuto ? 4 : sec <= 20 ? 3 : sec <= 45 ? 4 : Math.min(40, Math.max(6, Math.round(sec / 15)));
+      return `[Studio Preferences: mode=${state.mode} duration=${state.duration} shots=${shots} heavy_edit=${state.heavy} aspect=${aspect} voice=${voice} image_model=${img} sub_style=${subStyle} sub_pos=${subPos} sub_size=${subSize} research=${research}]`;
     }
 
-    function syncFlagPreview() {
-      const flags = buildFlags();
-      document.getElementById('flagPreview').textContent = flags;
-      const est = state.mode === 'dry-run' ? '~$0.0003' : state.mode === 'video' ? '~$0.31 paid' : parseDurSec(state.duration) > 45 ? '~$0.04+' : '~$0.015';
+    function syncPrefPreview() {
+      const aspect = document.getElementById('optAspect').value;
+      const voice = document.getElementById('optVoice').value;
+      const subStyle = document.getElementById('optSubStyle').value;
+      const research = document.getElementById('optResearch').value;
+      const subTag = subStyle !== 'none' ? ` · SUB:${subStyle}` : '';
+      const exaTag = research === 'auto' ? ' · EXA' : '';
+      document.getElementById('prefPreview').textContent = `${state.duration} · ${state.mode} · ${state.heavy} MCP · ${aspect} · ${voice}${subTag}${exaTag}`;
+      const est = state.mode === 'dynamic' ? 'AI Mix' : (state.duration !== 'auto' && parseDurSec(state.duration) > 45) ? '~$0.04+' : '~$0.015';
+      const mh = document.getElementById('modeHint'); if (mh) mh.textContent = state.mode === 'dynamic' ? 'AI IMG+VID' : 'BUDGET $0 VID';
       document.getElementById('estBadge').textContent = est;
-      document.getElementById('tlEngineTag').textContent = `${state.heavy.toUpperCase()} MCP · ${state.mode.toUpperCase()}`;
+      document.getElementById('tlEngineTag').textContent = `${state.heavy.toUpperCase()} MCP · ${state.mode.toUpperCase()}${subStyle !== 'none' ? ' · ASS' : ''}`;
+    }
+
+    function saveDesignMd(val) {
+      const proj = currentProject();
+      proj.designMd = val;
+      saveProjects();
+    }
+
+    function syncDesignMdUi() {
+      const el = document.getElementById('designMdInput');
+      if (el) el.value = currentProject().designMd || '';
+    }
+
+    function loadDesignMdFile(ev) {
+      const file = ev.target.files?.[0];
+      ev.target.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = String(reader.result || '').slice(0, 2000);
+        saveDesignMd(text);
+        syncDesignMdUi();
+        toast(`Loaded ${file.name} into DESIGN.md`, 'ok');
+      };
+      reader.readAsText(file);
+    }
+
+
+
+    function cycleTake() {
+      const proj = currentProject();
+      if (!proj.pastCuts || !proj.pastCuts.length) return;
+      const prev = proj.pastCuts.shift();
+      if (proj.latestCut) proj.pastCuts.push(proj.latestCut);
+      proj.latestCut = prev;
+      state.videoDurationSec = 0;
+      state.selectedShotId = null;
+      saveProjects();
+      renderAll(false);
+      hydrateVideos();
+      toast('Switched to previous take', 'ok');
+    }
+
+    function applyDesignFromMsg(msgId) {
+      const m = currentProject().messages.find((x) => x.id === msgId);
+      const dm = (m?.content || '').match(/```design-md\n([\s\S]*?)```/);
+      if (!dm) return;
+      saveDesignMd(dm[1].trim());
+      syncDesignMdUi();
+      toast('Applied to DESIGN.md flavor!', 'ok');
+    }
+
+    function draftDesignMd() {
+      const input = document.getElementById('promptInput');
+      input.value = 'Write me a concise reusable DESIGN.md style guide (visual palette, pacing, camera motions, PiP usage, and subtitle style) for my YouTube channel without rendering a video yet.';
+      sendPrompt();
+    }
+
+    function prefillPrompt(txt) {
+      const input = document.getElementById('promptInput');
+      input.value = txt;
+      input.focus();
     }
 
     function loadTemplate(idx) {
       const t = TEMPLATES[idx];
       if (!t) return;
-      document.getElementById('projectTitle').value = t.title.toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 20);
+      renameCurrentProject(t.title.toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 20));
       document.getElementById('optAspect').value = t.aspect;
       const durBtn = document.querySelector(`[data-dur="${t.dur}"]`);
       if (durBtn) setDuration(t.dur, durBtn);
@@ -876,14 +1025,12 @@ Palette: honey gold & obsidian.
       ev.target.value = '';
       if (!file) return;
       const key = getApiKey();
-      if (!key) return toast('Connect with Pollinations first to attach reference media.', 'err');
+      if (!key) return toast('Connect with Pollinations first to attach media.', 'err');
       try {
         const fd = new FormData();
         fd.append('file', file);
         const res = await fetch('https://media.pollinations.ai/upload', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${key}` },
-          body: fd,
+          method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: fd,
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const d = await res.json();
@@ -892,28 +1039,24 @@ Palette: honey gold & obsidian.
         state.attached.push({ name: file.name, url });
         renderRefBin();
         toast(`Attached ${file.name}`, 'ok');
-      } catch (e) {
-        toast(`Upload failed: ${e.message}`, 'err');
-      }
+      } catch (e) { toast(`Upload failed: ${e.message}`, 'err'); }
     }
 
     function renderRefBin() {
       const el = document.getElementById('refBin');
-      if (!state.attached.length) {
-        el.innerHTML = 'No references attached.';
-        return;
-      }
-      el.innerHTML = state.attached
-        .map((a, i) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 6px;border:1px solid var(--honey);margin-bottom:4px;border-radius:3px;">
+      if (!state.attached.length) { el.innerHTML = 'No references attached.'; return; }
+      el.innerHTML = state.attached.map((a, i) =>
+        `<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 6px;border:1px solid var(--honey);margin-bottom:4px;border-radius:3px;">
           <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(a.name)}</span>
           <button onclick="state.attached.splice(${i},1);renderRefBin();" style="background:none;border:none;color:var(--rose);cursor:pointer;">×</button>
-        </div>`)
-        .join('');
+        </div>`
+      ).join('');
     }
 
     // =========================================================================
-    // SEND PROMPT & REAL-TIME AGENT EXECUTION
+    // SEND PROMPT & REAL-TIME LIVE STREAMING
     // =========================================================================
+    let lastUiPaint = 0;
     async function sendPrompt() {
       if (state.busy) return;
       const apiKey = getApiKey();
@@ -923,28 +1066,29 @@ Palette: honey gold & obsidian.
       const raw = input.value.trim();
       if (!raw && !state.attached.length) return;
 
-      const isFollowUp = /^(go|proceed|render|give me (the )?(video|mp4)? ?link|video link|link\??|help)$/i.test(raw);
-      let full = raw;
+      let apiPayloadText = raw;
       if (state.attached.length) {
-        full += '\n\nReference Media:\n' + state.attached.map((a) => `- ${a.name}: ${a.url}`).join('\n');
+        apiPayloadText += '\n\nReference Media:\n' + state.attached.map((a) => `- ${a.name}: ${a.url}`).join('\n');
         state.attached = [];
         renderRefBin();
       }
-      if (!isFollowUp && !/--(mode|image-only|low-budget|with-video|dry-run)/i.test(full)) {
-        full = `${full} ${buildFlags()}`.trim();
-      }
+      // Attach clean Studio Preferences + optional DESIGN.md flavor footer
+      const designSpec = (currentProject().designMd || '').trim().replace(/\s+/g, ' ').slice(0, 1200);
+      const designFooter = designSpec ? `\n<<DESIGN_SPEC>>${designSpec}<</DESIGN_SPEC>>` : '';
+      apiPayloadText = `${apiPayloadText}\n\n${buildStudioPrefsTag()}${designFooter}`;
 
       input.value = '';
-      const uMsg = { id: 'u_' + Date.now(), role: 'user', display: raw, content: full, ts: new Date().toISOString() };
+      const proj = currentProject();
+      const uMsg = { id: 'u_' + Date.now(), role: 'user', display: raw, content: apiPayloadText, ts: new Date().toISOString() };
       const aMsg = { id: 'a_' + Date.now(), role: 'assistant', content: '', error: null, ts: new Date().toISOString() };
-      state.messages.push(uMsg, aMsg);
-      saveState();
+      proj.messages.push(uMsg, aMsg);
+      saveProjects();
 
       playFoley('clap');
       startBusy();
       renderAll(true);
 
-      const history = state.messages
+      const history = proj.messages
         .filter((m) => m.id !== aMsg.id && !m.error)
         .map((m) => ({ role: m.role, content: m.content }));
 
@@ -977,10 +1121,15 @@ Palette: honey gold & obsidian.
               if (!p || p === '[DONE]') continue;
               try {
                 const j = JSON.parse(p);
+                if (j.type === 'error' || j.error?.message) {
+                  const em = j.message || j.error?.message || 'Agent stream error';
+                  aMsg.error = em;
+                  toast(em, 'err');
+                }
                 const d = j.choices?.[0]?.delta?.content ?? (j.type === 'response.output_text.delta' ? j.delta : '');
                 if (typeof d === 'string' && d) {
                   aMsg.content += d;
-                  detectStage(aMsg.content);
+                  handleLiveStreamChunk(aMsg.content);
                 }
               } catch (_) {}
             }
@@ -993,25 +1142,127 @@ Palette: honey gold & obsidian.
         parseLatestCut(aMsg.content);
         playFoley('chime');
       } catch (err) {
-        aMsg.error = err.name === 'AbortError' ? 'Production stopped.' : err.message || 'Request failed.';
+        aMsg.error = err.name === 'AbortError' ? 'Stopped by director.' : err.message || 'Request failed.';
       } finally {
         stopBusy();
-        saveState();
+        saveProjects();
+        renderProjectSwitcher();
         renderAll(true);
         hydrateVideos();
       }
     }
 
-    function abortRun() {
-      if (state.abortCtrl) state.abortCtrl.abort();
+    function handleLiveStreamChunk(fullText) {
+      // Detect real stage transitions & live log lines from SSE stream
+      if (/Polli-Video-Director — (Production Run|Dry-Run Blueprint)|Stage 1|Stage 2|\[EXA\]|\[SUBAGENT\]/i.test(fullText) && !state.isProductionRun) {
+        state.isProductionRun = true;
+        const proj = currentProject();
+        if (proj.latestCut?.mp4) {
+          proj.pastCuts = proj.pastCuts || [];
+          proj.pastCuts.unshift(proj.latestCut);
+          proj.pastCuts = proj.pastCuts.slice(0, 5);
+        }
+        // Clear previous video timeline & shot bin immediately so fresh cut starts clean at 00:00:00:00
+        proj.latestCut = null;
+        state.videoDurationSec = 0;
+        state.selectedShotId = null;
+        renderShotBin();
+        renderShotInspector();
+        renderTimeline();
+        renderCenterStage();
+      }
+
+      let nextStage = state.stageIdx;
+      if (/Stage 4|Vision QA|Self-Healing/i.test(fullText)) nextStage = Math.max(nextStage, 3);
+      else if (/Stage 3|Compositing Cut/i.test(fullText)) nextStage = Math.max(nextStage, 2);
+      else if (/Stage 2|Generating .* visuals/i.test(fullText)) nextStage = Math.max(nextStage, 1);
+
+      if (nextStage !== state.stageIdx) {
+        state.stageIdx = nextStage;
+        playFoley('tick');
+        syncStageUi();
+      }
+
+      // Parse dynamic live agent activity, tool calls, and specialist subagents (up to 6)
+      const quotes = fullText.match(/^> .+$/gm) || [];
+      const subs = [];
+      const subMap = {};
+      const evs = [];
+      for (const q of quotes) {
+        const line = q.replace(/^>\s*/, '').trim();
+        const ms = line.match(/^\[SUBAGENT:START\]\s*([^|]+)\|\s*(.+)$/);
+        const md = line.match(/^\[SUBAGENT:DONE\]\s*([^|]+)\|\s*(.+)$/);
+        if (ms) {
+          const role = ms[1].trim(), task = ms[2].trim();
+          const obj = { role, task, status: 'WORKING', summary: '' };
+          subMap[role] = obj; subs.push(obj);
+          evs.push(`Delegated subagent: ${role}`);
+        } else if (md) {
+          const role = md[1].trim(), sum = md[2].trim();
+          if (subMap[role]) { subMap[role].status = 'DONE'; subMap[role].summary = sum; }
+          else { subs.push({ role, task: '', status: 'DONE', summary: sum }); }
+          evs.push(`Subagent finished: ${role}`);
+        } else {
+          evs.push(line);
+        }
+      }
+      state.agentAct.subagents = subs;
+      if (evs.length) state.agentAct.events = evs.slice(-6);
+      if (/\[AGENT:DESIGN\]|```design-md/i.test(fullText)) {
+        state.agentAct.phase = 'design'; state.agentAct.label = 'DRAFTING DESIGN.MD';
+        state.agentAct.detail = 'Crafting your reusable channel flavor & style guide...';
+      } else if (subs.length && !state.isProductionRun) {
+        state.agentAct.phase = 'subagents'; state.agentAct.label = `SUBAGENT SQUAD (${subs.length}/6)`;
+        state.agentAct.detail = 'Parallel specialist subagents collaborating on your task...';
+      } else if (/\[AGENT:TOOL\]|\[EXA\]/i.test(fullText) && !state.isProductionRun) {
+        state.agentAct.phase = 'research'; state.agentAct.label = 'LIVE WEB RESEARCH (EXA)';
+        state.agentAct.detail = 'Fetching real-time facts and sources via Pollinations Exa MCP...';
+      } else if (state.isProductionRun) {
+        state.agentAct.phase = /Stage 4|Vision QA|Self-Healing/i.test(fullText) ? 'qa' : /Stage 3|Compositing/i.test(fullText) ? 'editing' : 'producing';
+        state.agentAct.label = state.agentAct.phase === 'qa' ? 'VISION QA & SELF-HEALING' : state.agentAct.phase === 'editing' ? 'EDITING & COMPOSITING' : 'DIRECTING & GENERATING';
+        state.agentAct.detail = state.liveLog;
+      } else if (fullText.trim().length > 10) {
+        state.agentAct.phase = 'replying'; state.agentAct.label = 'RESPONDING / ASKING';
+        state.agentAct.detail = fullText.replace(/^> .+$/gm, '').trim().slice(0, 140);
+      }
+      if (quotes.length) {
+        state.liveLog = quotes[quotes.length - 1].replace(/^>\s*/, '').trim();
+        const logEl = document.getElementById('liveLogLine');
+        if (logEl) logEl.textContent = state.liveLog;
+      }
+      if (state.view === 'studio' && state.busy && !state.isProductionRun) {
+        renderDynamicAgentCard();
+      }
+
+      // Live-parse shots as soon as Stage 1 streams them!
+      const prevShots = currentProject().latestCut?.shots?.length || 0;
+      parseLatestCut(fullText);
+      const nowShots = currentProject().latestCut?.shots?.length || 0;
+      if (nowShots > prevShots) {
+        renderShotBin();
+        renderTimeline();
+      }
+
+      // Throttled live chat rendering (every 120ms) so text streams smoothly!
+      const now = performance.now();
+      if (now - lastUiPaint > 120) {
+        lastUiPaint = now;
+        renderChat(true);
+      }
     }
+
+    function abortRun() { if (state.abortCtrl) state.abortCtrl.abort(); }
 
     function startBusy() {
       state.busy = true;
+      state.isProductionRun = false;
       state.stageIdx = 0;
+      state.clapFrames = 24;
+      state.liveLog = 'GPT-6.1 Terra reading your request...';
+      state.agentAct = { phase: 'thinking', label: 'THINKING & DECIDING', detail: 'GPT-6.1 Terra is deciding whether to reply, ask a question, search the web, delegate subagents, or start a cut...', events: ['Agent evaluating request...'], subagents: [] };
       state.startTs = Date.now();
       document.getElementById('sendBtn').disabled = true;
-      document.getElementById('agentStateTag').textContent = 'DIRECTING';
+      document.getElementById('agentStateTag').textContent = 'WORKING';
       document.getElementById('agentStateTag').style.color = 'var(--honey)';
 
       clearInterval(state.timerId);
@@ -1025,21 +1276,7 @@ Palette: honey gold & obsidian.
           const ff = String(Math.floor((ms % 1000) / 41.6)).padStart(2, '0');
           tc.textContent = `00:${mm}:${ss}:${ff}`;
         }
-        // Smooth time progression across stages while waiting
-        let target = 0;
-        if (sec > 75) target = 3;
-        else if (sec > 36) target = 2;
-        else if (sec > 12) target = 1;
-        if (target > state.stageIdx) {
-          state.stageIdx = target;
-          playFoley('tick');
-          syncStagePortrait();
-        }
-        if (Math.floor(sec) % 7 === 0) {
-          const noteEl = document.getElementById('humanNote');
-          if (noteEl) noteEl.textContent = HUMAN_NOTES[Math.floor(sec / 7) % HUMAN_NOTES.length];
-        }
-      }, 150);
+      }, 100);
     }
 
     function stopBusy() {
@@ -1053,37 +1290,30 @@ Palette: honey gold & obsidian.
       document.getElementById('agentStateTag').style.color = 'var(--mint)';
     }
 
-    function detectStage(txt) {
-      let next = state.stageIdx;
-      if (/Stage 4|Vision QA|Contact Sheet/i.test(txt)) next = Math.max(next, 3);
-      else if (/Stage 3|Compositing|Cut v1/i.test(txt)) next = Math.max(next, 2);
-      else if (/Stage 2|Generating visuals|narration/i.test(txt)) next = Math.max(next, 1);
-      if (next !== state.stageIdx) {
-        state.stageIdx = next;
-        playFoley('tick');
-        syncStagePortrait();
-      }
-    }
-
-    function syncStagePortrait() {
+    function syncStageUi() {
       const st = STAGES[state.stageIdx] || STAGES[0];
-      document.querySelectorAll('.bee-portrait-box img').forEach((img) => {
-        img.classList.toggle('active', img.dataset.src === st.img);
-      });
+      document.querySelectorAll('.bee-portrait-box img').forEach((img) => img.classList.toggle('active', img.dataset.src === st.img));
       const lbl = document.getElementById('portraitStageLbl');
       if (lbl) lbl.textContent = `STAGE 0${state.stageIdx + 1} · ${st.name}`;
+      document.querySelectorAll('.pipe-step').forEach((el, i) => {
+        el.classList.toggle('done', i < state.stageIdx);
+        el.classList.toggle('active', i === state.stageIdx);
+      });
     }
 
     // =========================================================================
-    // PARSE SHOT LIST, MEDIA LINKS & TIMELINE FROM AGENT OUTPUT
+    // PARSE CUT, DURATION, SHOTS & MEDIA URLS
     // =========================================================================
     function parseLatestCut(md) {
       if (!md) return;
+      const proj = currentProject();
       const mp4M = md.match(/Direct MP4 URL:\*\*\s*(https:\/\/media\.pollinations\.ai\/[^\s)\]]+)/i)
+        || md.match(/Final MP4(?: #\d+)?:\*\*\s*(https:\/\/media\.pollinations\.ai\/[^\s)\]]+)/i)
         || md.match(/Asset 1:\*\*\s*(https:\/\/media\.pollinations\.ai\/[^\s)\]]+)/i);
-      const srtM = md.match(/Subtitles \(\.srt\):\*\*\s*(https:\/\/media\.pollinations\.ai\/[^\s)\]]+)/i);
-      const sheetM = md.match(/Contact Sheet:\*\*\s*(https:\/\/media\.pollinations\.ai\/[^\s)\]]+)/i)
+      const srtM = md.match(/Subtitles \(\.srt\)(?: #\d+)?:\*\*\s*(https:\/\/media\.pollinations\.ai\/[^\s)\]]+)/i);
+      const sheetM = md.match(/Contact Sheet(?: #\d+)?:\*\*\s*(https:\/\/media\.pollinations\.ai\/[^\s)\]]+)/i)
         || md.match(/!\[Visual QA Contact Sheet\]\((https:\/\/media\.pollinations\.ai\/[^\s)]+)\)/i);
+      const durM = md.match(/Final Video \((\d+(?:\.\d+)?)s/i);
       const scoreM = md.match(/Score:\*\*\s*(\d+\/10[^—\n]*)/i);
       const ffM = md.match(/```ffmpeg\n([\s\S]*?)```/i);
 
@@ -1091,30 +1321,30 @@ Palette: honey gold & obsidian.
       const shotRe = /- \*\*Shot (\d+)\*\* \(`([^`]+)`, `([^`]+)` → `([^`]+)`\):\s*(.+)/g;
       let m;
       while ((m = shotRe.exec(md)) !== null) {
-        shots.push({ id: m[1], engine: m[2], motion: m[3], transition: m[4], title: m[5].trim() });
+        shots.push({ id: Number(m[1]), engine: m[2], motion: m[3], transition: m[4], title: m[5].trim() });
       }
 
       if (mp4M || shots.length) {
-        state.latestCut = {
-          mp4: mp4M ? mp4M[1] : state.latestCut?.mp4 || null,
-          srt: srtM ? srtM[1] : state.latestCut?.srt || null,
-          sheet: sheetM ? sheetM[1] : state.latestCut?.sheet || null,
-          qaScore: scoreM ? scoreM[1].trim() : null,
-          ffmpegCode: ffM ? ffM[1].trim() : null,
-          shots: shots.length ? shots : state.latestCut?.shots || [],
-          rawMd: md,
+        proj.latestCut = {
+          mp4: mp4M ? mp4M[1] : proj.latestCut?.mp4 || null,
+          srt: srtM ? srtM[1] : proj.latestCut?.srt || null,
+          sheet: sheetM ? sheetM[1] : proj.latestCut?.sheet || null,
+          durationSec: durM ? parseFloat(durM[1]) : proj.latestCut?.durationSec || (shots.length * 5),
+          qaScore: scoreM ? scoreM[1].trim() : proj.latestCut?.qaScore || null,
+          ffmpegCode: ffM ? ffM[1].trim() : proj.latestCut?.ffmpegCode || null,
+          shots: shots.length ? shots : proj.latestCut?.shots || [],
         };
       }
     }
 
     // =========================================================================
-    // 60FPS PIXEL-ART BEE STUDIO FLOOR CANVAS (HUMANISTIC LIVE ANIMATION!)
+    // 60FPS LIVING 16-BIT PIXEL-ART BEE STUDIO FLOOR CANVAS
     // =========================================================================
     function startPixelStudioCanvas() {
       const canvas = document.getElementById('studioCanvas');
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
-      const W = 520, H = 225;
+      const W = 540, H = 220;
       canvas.width = W; canvas.height = H;
       ctx.imageSmoothingEnabled = false;
 
@@ -1122,117 +1352,197 @@ Palette: honey gold & obsidian.
       const subCount = secDur > 45 ? Math.min(4, Math.ceil(secDur / 60)) : 1;
 
       const bees = [
-        { x: 90, y: 110, tx: 90, ty: 110, role: 'LEAD', color: '#f2c14e', phase: 0 },
+        { x: 85, y: 105, role: 'DIRECTOR', color: '#f2c14e', isLead: true, phase: 0 },
         ...Array.from({ length: subCount }, (_, i) => ({
-          x: 130 + i * 70, y: 80 + (i % 2) * 35,
-          tx: 200 + i * 60, ty: 95, role: subCount > 1 ? `CH${i + 1}` : 'CREW',
-          color: i % 2 ? '#6bc4f5' : '#6be0a6', phase: i * 1.7 + 1,
+          x: 130 + i * 75, y: 80 + (i % 2) * 32,
+          role: subCount > 1 ? `SUB-${i + 1}` : 'CREW',
+          color: i % 2 ? '#6bc4f5' : '#6be0a6', isLead: false, phase: i * 1.9 + 1,
         })),
       ];
 
-      const sparks = Array.from({ length: 18 }, () => ({
+      const sparks = Array.from({ length: 22 }, () => ({
         x: Math.random() * W, y: Math.random() * H,
-        vx: 0.3 + Math.random() * 0.4, vy: -0.25 - Math.random() * 0.35,
+        vx: 0.25 + Math.random() * 0.45, vy: -0.2 - Math.random() * 0.3,
       }));
 
+      canvas.onclick = (ev) => {
+        const rect = canvas.getBoundingClientRect();
+        const cx = ((ev.clientX - rect.left) / rect.width) * W;
+        const hit = STAGES.findIndex((st) => Math.abs(st.deskX * W - cx) < 52);
+        if (hit >= 0) {
+          playFoley('tick');
+          toast(`Station 0${hit + 1} (${STAGES[hit].name}): ${STAGES[hit].bubble}`);
+        }
+      };
+
       let t = 0;
-      const drawPixelBee = (bx, by, wingUp, badge, badgeCol) => {
+      const drawPixelBee = (bx, by, wingUp, badge, badgeCol, isLead) => {
         const x = Math.round(bx), y = Math.round(by);
         // Wings
-        ctx.fillStyle = 'rgba(245,242,235,0.85)';
-        ctx.fillRect(x - 6, y - (wingUp ? 12 : 9), 6, 4);
-        ctx.fillRect(x + 2, y - (wingUp ? 12 : 9), 6, 4);
-        // Body (honey gold + dark stripes)
+        ctx.fillStyle = 'rgba(245,242,235,0.88)';
+        ctx.fillRect(x - 7, y - (wingUp ? 13 : 10), 6, 4);
+        ctx.fillRect(x + 2, y - (wingUp ? 13 : 10), 6, 4);
+        // Body
         ctx.fillStyle = '#f2c14e';
-        ctx.fillRect(x - 9, y - 6, 18, 12);
+        ctx.fillRect(x - 10, y - 6, 20, 12);
         ctx.fillStyle = '#181613';
         ctx.fillRect(x - 4, y - 6, 3, 12);
         ctx.fillRect(x + 2, y - 6, 3, 12);
-        // Cute pixel eye
-        ctx.fillStyle = '#11100e';
-        ctx.fillRect(x + 5, y - 3, 3, 3);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x + 6, y - 3, 1, 1);
-        // Role tag
+        // Tiny Director Beret on Lead Bee!
+        if (isLead) {
+          ctx.fillStyle = '#e05252';
+          ctx.fillRect(x - 8, y - 10, 14, 4);
+          ctx.fillRect(x - 4, y - 12, 6, 2);
+        }
+        // Eye
+        ctx.fillStyle = '#11100e'; ctx.fillRect(x + 6, y - 3, 3, 3);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 7, y - 3, 1, 1);
+        // Carrying glowing pixel film reel
         ctx.fillStyle = badgeCol;
-        ctx.font = 'bold 9px "JetBrains Mono", monospace';
-        ctx.fillText(badge, x - 11, y + 17);
+        ctx.fillRect(x - 2, y + 6, 5, 4);
+        // Role label
+        ctx.fillStyle = badgeCol;
+        ctx.font = 'bold 8px "JetBrains Mono", monospace';
+        ctx.fillText(badge, x - 14, y + 20);
       };
 
       const loop = () => {
         if (!state.busy || !document.getElementById('studioCanvas')) return;
         t += 0.06;
-        ctx.fillStyle = '#11100e';
+        ctx.fillStyle = '#12100e';
         ctx.fillRect(0, 0, W, H);
 
-        // Subtle pixel studio grid
-        ctx.fillStyle = 'rgba(242,193,78,0.06)';
-        for (let gx = 8; gx < W; gx += 16) for (let gy = 8; gy < H; gy += 16) ctx.fillRect(gx, gy, 2, 2);
+        // Warm overhead pixel studio lights
+        STAGES.forEach((st, idx) => {
+          const lx = Math.round(st.deskX * W);
+          const active = idx === state.stageIdx;
+          ctx.fillStyle = active ? 'rgba(242,193,78,0.08)' : 'rgba(242,193,78,0.02)';
+          ctx.beginPath();
+          ctx.moveTo(lx - 14, 0); ctx.lineTo(lx + 14, 0);
+          ctx.lineTo(lx + 48, 155); ctx.lineTo(lx - 48, 155);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = active ? '#ffd66b' : '#3a342c';
+          ctx.fillRect(lx - 12, 0, 24, 4);
+        });
+
+        // Pixel studio floor tiles
+        ctx.fillStyle = '#191612';
+        ctx.fillRect(0, 178, W, 42);
+        ctx.fillStyle = '#24201a';
+        for (let fx = 0; fx < W; fx += 24) ctx.fillRect(fx, 180, 12, 2);
 
         // 4 Pixel Workstations
         STAGES.forEach((st, idx) => {
-          const dx = Math.round(st.deskX * W) - 42;
-          const dy = 148;
-          const active = idx === state.stageIdx;
-          const done = idx < state.stageIdx;
-
-          // Desk
-          ctx.fillStyle = active ? '#2b2416' : '#1b1916';
-          ctx.fillRect(dx, dy, 84, 34);
+          const dx = Math.round(st.deskX * W) - 44, dy = 144;
+          const active = idx === state.stageIdx, done = idx < state.stageIdx;
+          ctx.fillStyle = active ? '#2d2517' : '#1b1916';
+          ctx.fillRect(dx, dy, 88, 34);
           ctx.strokeStyle = active ? '#f2c14e' : done ? '#6be0a6' : '#342f28';
           ctx.lineWidth = 2;
-          ctx.strokeRect(dx, dy, 84, 34);
+          ctx.strokeRect(dx, dy, 88, 34);
 
-          // Glowing monitor / lamp on desk
+          // CRT Monitor
           ctx.fillStyle = active ? '#f2c14e' : done ? '#6be0a6' : '#4b4439';
-          ctx.fillRect(dx + 12, dy - 14, 24, 14);
-          ctx.fillStyle = '#11100e';
-          ctx.fillRect(dx + 15, dy - 11, 18, 8);
+          ctx.fillRect(dx + 10, dy - 15, 26, 15);
+          ctx.fillStyle = '#0e0d0b';
+          ctx.fillRect(dx + 13, dy - 12, 20, 9);
           if (active) {
             ctx.fillStyle = '#ffd66b';
-            ctx.fillRect(dx + 17, dy - 9, Math.round(6 + Math.sin(t * 2) * 5), 4);
+            ctx.fillRect(dx + 15, dy - 10, Math.round(8 + Math.sin(t * 2.5) * 6), 4);
+          } else if (done) {
+            ctx.fillStyle = '#6be0a6';
+            ctx.fillRect(dx + 15, dy - 9, 16, 3);
           }
 
-          // Label
+          // Station label
           ctx.fillStyle = active ? '#f2c14e' : done ? '#6be0a6' : '#80786b';
           ctx.font = 'bold 10px "Silkscreen", monospace';
-          ctx.fillText(st.name, dx + 10, dy + 21);
+          ctx.fillText(st.name, dx + 10, dy + 22);
         });
 
         // Floating golden pollen pixels
         ctx.fillStyle = 'rgba(242,193,78,0.55)';
         for (const sp of sparks) {
           sp.x += sp.vx; sp.y += sp.vy;
-          if (sp.x > W) sp.x = 0;
-          if (sp.y < 0) sp.y = H;
+          if (sp.x > W) sp.x = 0; if (sp.y < 0) sp.y = H;
           ctx.fillRect(Math.round(sp.x), Math.round(sp.y), 2, 2);
         }
 
-        // Move bees smoothly toward active workstation
+        // Bees flying toward active workstation
         const curDesk = STAGES[state.stageIdx] || STAGES[0];
         bees.forEach((b, i) => {
-          const targetX = i === 0 ? curDesk.deskX * W : ((curDesk.deskX * W) + (i % 2 ? -55 : 55) + Math.sin(t * 0.7 + b.phase) * 28);
+          const targetX = i === 0 ? curDesk.deskX * W : ((curDesk.deskX * W) + (i % 2 ? -56 : 56) + Math.sin(t * 0.7 + b.phase) * 32);
           const targetY = 82 + Math.sin(t * 1.4 + b.phase) * 14;
-          b.x += (targetX - b.x) * 0.04;
-          b.y += (targetY - b.y) * 0.04;
-          drawPixelBee(b.x, b.y, Math.sin(t * 6 + b.phase) > 0, b.role, b.color);
+          b.x += (targetX - b.x) * 0.045;
+          b.y += (targetY - b.y) * 0.045;
+          drawPixelBee(b.x, b.y, Math.sin(t * 6.5 + b.phase) > 0, b.role, b.color, b.isLead);
         });
 
-        // Speech bubble above Lead Bee
-        const bx = Math.max(12, Math.min(W - 230, Math.round(bees[0].x - 75)));
-        const by = 18;
-        ctx.fillStyle = '#1b1916';
-        ctx.fillRect(bx, by, 220, 26);
-        ctx.strokeStyle = '#f2c14e';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(bx, by, 220, 26);
-        ctx.fillStyle = '#f5f2eb';
-        ctx.font = '10px "JetBrains Mono", monospace';
-        ctx.fillText(curDesk.bubble.slice(0, 32), bx + 8, by + 16);
+        // Clapperboard snap flash for first 24 frames
+        if (state.clapFrames > 0) {
+          state.clapFrames--;
+          ctx.fillStyle = 'rgba(242,193,78,0.18)';
+          ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = '#181613'; ctx.fillRect(W / 2 - 74, 52, 148, 44);
+          ctx.strokeStyle = '#f2c14e'; ctx.strokeRect(W / 2 - 74, 52, 148, 44);
+          ctx.fillStyle = '#f2c14e'; ctx.font = 'bold 12px "Silkscreen", monospace';
+          ctx.fillText('ACTION! TAKE 1', W / 2 - 58, 79);
+        } else {
+          // Live Speech Bubble above Lead Bee
+          const bubbleTxt = (state.liveLog || curDesk.bubble).slice(0, 38);
+          const bx = Math.max(12, Math.min(W - 266, Math.round(bees[0].x - 90)));
+          const by = 14;
+          ctx.fillStyle = '#181613'; ctx.fillRect(bx, by, 254, 24);
+          ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 2; ctx.strokeRect(bx, by, 254, 24);
+          ctx.fillStyle = '#f5f2eb'; ctx.font = '10px "JetBrains Mono", monospace';
+          ctx.fillText(bubbleTxt, bx + 8, by + 15);
+        }
 
         state.rafId = requestAnimationFrame(loop);
       };
       loop();
+    }
+
+    // =========================================================================
+    // SHOT SELECTION & NON-DESTRUCTIVE INSPECTOR (NEVER ACCIDENTALLY RE-RENDERS)
+    // =========================================================================
+    function selectShot(shotId) {
+      const cut = currentProject().latestCut;
+      const shots = cut?.shots || [];
+      const idx = shots.findIndex((s) => s.id === shotId);
+      if (idx < 0) return;
+      state.selectedShotId = shotId;
+      playFoley('tick');
+
+      // Seek video monitor to this shot's approximate timestamp
+      const vid = document.querySelector('video[data-video-for]');
+      if (vid && vid.duration && shots.length) {
+        vid.currentTime = (idx / shots.length) * vid.duration;
+      }
+
+      renderShotBin();
+      renderTimeline();
+      renderShotInspector();
+    }
+
+    function renderShotInspector() {
+      const bar = document.getElementById('shotInspector');
+      const shots = currentProject().latestCut?.shots || [];
+      const shot = shots.find((s) => s.id === state.selectedShotId);
+      if (!shot) { bar.classList.remove('open'); bar.innerHTML = ''; return; }
+      bar.classList.add('open');
+      bar.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <span class="shot-badge">SHOT 0${shot.id}</span>
+          <strong style="font-size:0.78rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(shot.title)}</strong>
+          <span class="mono" style="font-size:0.65rem;color:var(--text-3);">${esc(shot.engine)} · ${esc(shot.motion)} → ${esc(shot.transition)}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <button class="px-btn" onclick="quickPrompt('Make Shot ${shot.id} (${escAttr(shot.title)}) brighter with sharper contrast')">Brighten</button>
+          <button class="px-btn honey" onclick="quickPrompt('Regenerate Shot ${shot.id} (${escAttr(shot.title)}) with stronger framing and lighting')">Retake Shot</button>
+          <button class="px-btn" onclick="state.selectedShotId=null;renderShotInspector();renderShotBin();renderTimeline();">×</button>
+        </div>
+      `;
     }
 
     // =========================================================================
@@ -1242,48 +1552,56 @@ Palette: honey gold & obsidian.
       renderCenterStage();
       renderShotBin();
       renderTimeline();
+      renderShotInspector();
       renderChat(scrollChat);
     }
 
     function renderCenterStage() {
       const wrap = document.getElementById('centerStage');
+      const cut = currentProject().latestCut;
 
       if (state.view === 'storyboard') {
-        const shots = state.latestCut?.shots || [];
+        const shots = cut?.shots || [];
         wrap.innerHTML = `
           <div class="sec-tag"><span>STORYBOARD GRID</span><span>${shots.length} SHOTS</span></div>
           ${shots.length ? `<div class="sb-grid">${shots.map((s) => `
             <div class="sb-card">
-              <div class="shot-bin-top" style="margin-bottom:8px;">
-                <span class="px-font" style="font-size:0.7rem; color:var(--honey);">SHOT 0${s.id}</span>
+              <div class="shot-bin-top" style="margin-bottom:7px;">
+                <span class="px-font" style="font-size:0.68rem; color:var(--honey);">SHOT 0${s.id}</span>
                 <span class="shot-badge">${esc(s.engine)}</span>
               </div>
-              <div style="font-weight:600; font-size:0.85rem; margin-bottom:6px;">${esc(s.title)}</div>
-              <div class="mono" style="font-size:0.68rem; color:var(--text-3); margin-bottom:10px;">${esc(s.motion)} → ${esc(s.transition)}</div>
-              <button class="px-btn" style="width:100%;" onclick="quickPrompt('Regenerate Shot ${s.id} (${escAttr(s.title)}) with stronger framing and contrast')">Retake Shot ${s.id}</button>
-            </div>`).join('')}</div>` : `<div class="px-box" style="padding:24px; text-align:center; color:var(--text-3);">Run a prompt to populate the visual storyboard grid.</div>`}
+              <div style="font-weight:600; font-size:0.84rem; margin-bottom:5px;">${esc(s.title)}</div>
+              <div class="mono" style="font-size:0.66rem; color:var(--text-3); margin-bottom:9px;">${esc(s.motion)} → ${esc(s.transition)}</div>
+              <button class="px-btn" style="width:100%;" onclick="quickPrompt('Regenerate Shot ${s.id} (${escAttr(s.title)}) with stronger framing')">Retake Shot ${s.id}</button>
+            </div>`).join('')}</div>` : `<div class="px-box" style="padding:24px; text-align:center; color:var(--text-3);">Run a film brief to populate the visual storyboard grid.</div>`}
         `;
         return;
       }
 
       if (state.view === 'inspect') {
-        const cut = state.latestCut;
         wrap.innerHTML = `
-          <div class="sec-tag"><span>FFMPEG COMPOSITOR & QA INSPECTOR</span></div>
+          <div class="sec-tag">
+            <span>FFMPEG COMPOSITOR &amp; QA INSPECTOR</span>
+            ${cut?.ffmpegCode ? `<button class="q-chip" onclick="copyText(currentProject().latestCut.ffmpegCode, 'FFmpeg code')">Copy FFmpeg</button>` : ''}
+          </div>
           ${cut?.sheet ? `<div class="px-box" style="padding:10px; margin-bottom:10px; cursor:zoom-in;" onclick="openLightbox('${escAttr(cut.sheet)}')"><img src="${escAttr(cut.sheet)}" style="width:100%; max-height:260px; object-fit:contain; display:block;" /></div>` : ''}
           <div class="px-box" style="padding:12px;">
-            <div class="px-font" style="font-size:0.68rem; color:var(--honey); margin-bottom:8px;">GENERATED FILTERGRAPH</div>
-            <pre class="mono" style="font-size:0.7rem; overflow-x:auto; margin:0; color:var(--text-2);">${esc(cut?.ffmpegCode || 'No FFmpeg filtergraph yet.')}</pre>
+            <div class="px-font" style="font-size:0.66rem; color:var(--honey); margin-bottom:7px;">GENERATED FILTERGRAPH</div>
+            <pre class="mono" style="font-size:0.69rem; overflow-x:auto; margin:0; color:var(--text-2);">${esc(cut?.ffmpegCode || 'No FFmpeg filtergraph yet.')}</pre>
           </div>
         `;
         return;
       }
 
-      // STUDIO VIEW (Default)
-      if (state.busy) {
+      // STUDIO VIEW — Dynamic Live Agent Activity Canvas
+      if (state.busy && !state.isProductionRun) {
+        wrap.innerHTML = `<div class="monitor-screen" id="dynAgentWrap" style="padding:18px; display:flex; flex-direction:column; justify-content:space-between; gap:14px;"></div>`;
+        renderDynamicAgentCard();
+        return;
+      }
+      if (state.busy && state.isProductionRun) {
         const st = STAGES[state.stageIdx] || STAGES[0];
-        const secDur = parseDurSec(state.duration);
-        const subCount = secDur > 45 ? Math.min(6, Math.max(2, Math.ceil(secDur / 60))) : 0;
+        const dynSubs = state.agentAct.subagents || [];
         wrap.innerHTML = `
           <div class="monitor-screen">
             <div class="bee-floor-grid">
@@ -1292,25 +1610,26 @@ Palette: honey gold & obsidian.
                 <img src="assets/pixel-bee-editor.webp" data-src="assets/pixel-bee-editor.webp" class="pixel-art ${st.img === 'assets/pixel-bee-editor.webp' ? 'active' : ''}" alt="Editor Bee" />
                 <img src="assets/pixel-bee-qa.webp" data-src="assets/pixel-bee-qa.webp" class="pixel-art ${st.img === 'assets/pixel-bee-qa.webp' ? 'active' : ''}" alt="QA Bee" />
                 <div class="bee-portrait-tag">
-                  <span id="portraitStageLbl">STAGE 0${state.stageIdx + 1} · ${st.name}</span>
-                  <span>● REC</span>
+                  <span id="portraitStageLbl">${esc(state.agentAct.label || st.name)}</span>
+                  <span>● LIVE</span>
                 </div>
               </div>
               <div class="floor-canvas-wrap">
-                <canvas id="studioCanvas"></canvas>
+                <canvas id="studioCanvas" title="Click any pixel desk to inspect"></canvas>
+                ${dynSubs.length ? `<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:6px; padding:6px 10px; background:var(--bg-1); border-top:1px solid var(--border);">${dynSubs.map((s) => `<div style="padding:5px 7px; border:1px solid ${s.status === 'DONE' ? 'var(--mint)' : 'var(--honey)'}; border-radius:4px; background:var(--bg-0);"><div class="mono" style="font-size:0.6rem; color:${s.status === 'DONE' ? 'var(--mint)' : 'var(--honey)'};">${s.status === 'DONE' ? '✓' : '●'} ${esc(s.role)}</div></div>`).join('')}</div>` : ''}
                 <div class="floor-telemetry">
                   <div class="tele-row">
-                    <span class="mono" id="humanNote" style="font-size:0.74rem; color:var(--honey);">${HUMAN_NOTES[0]}</span>
+                    <span class="live-log-pill" id="liveLogLine">${esc(state.liveLog)}</span>
                     <div style="display:flex; align-items:center; gap:8px;">
-                      <span class="mono" id="liveSmpte" style="font-size:0.8rem; font-weight:700;">00:00:00:00</span>
-                      <button class="px-btn" style="border-color:var(--rose); color:var(--rose);" onclick="abortRun()">STOP</button>
+                      <span class="mono" id="liveSmpte" style="font-size:0.78rem; font-weight:700;">00:00:00:00</span>
+                      <button class="px-btn danger" onclick="abortRun()">STOP</button>
                     </div>
                   </div>
                   <div class="worker-pills">
-                    <span class="worker-pill hot">LEAD: GPT-6.1 TERRA</span>
-                    <span class="worker-pill">MCP: ${state.heavy.toUpperCase()}</span>
-                    ${subCount ? `<span class="worker-pill sub">SUBAGENTS: ${subCount} CHAPTERS</span>` : ''}
-                    <span class="worker-pill">TARGET: ${state.duration.toUpperCase()}</span>
+                    <span class="worker-pill hot">AGENT: GPT-6.1 TERRA</span>
+                    <span class="worker-pill">ENGINE: ${state.mode.toUpperCase()}</span>
+                    <span class="worker-pill">LENGTH: ${state.duration.toUpperCase()}</span>
+                    ${dynSubs.length ? `<span class="worker-pill sub">SUBAGENTS: ${dynSubs.length}/6</span>` : ''}
                   </div>
                 </div>
               </div>
@@ -1321,20 +1640,22 @@ Palette: honey gold & obsidian.
         return;
       }
 
-      if (state.latestCut?.mp4) {
-        const c = state.latestCut;
+      if (cut?.mp4) {
         wrap.innerHTML = `
           <div class="monitor-screen cinema-stage">
-            <video controls playsinline preload="metadata" data-video-for="${escAttr(c.mp4)}"></video>
+            <video id="mainVideo" controls playsinline preload="metadata" data-video-for="${escAttr(cut.mp4)}"></video>
             <div class="cinema-controls">
-              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <span class="px-font" style="font-size:0.68rem; color:var(--mint);" data-status-for="${escAttr(c.mp4)}">LOADING MP4...</span>
-                ${c.qaScore ? `<span class="shot-badge">QA ${esc(c.qaScore)}</span>` : ''}
+              <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                <span class="px-font" style="font-size:0.65rem; color:var(--mint);" data-status-for="${escAttr(cut.mp4)}">LOADING MP4...</span>
+                ${cut.qaScore ? `<span class="shot-badge">QA ${esc(cut.qaScore)}</span>` : ''}
+                ${(currentProject().pastCuts?.length) ? `<button class="q-chip" onclick="cycleTake()">PREV TAKE (${currentProject().pastCuts.length})</button>` : ''}
               </div>
-              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                ${c.sheet ? `<button class="px-btn" onclick="openLightbox('${escAttr(c.sheet)}')">QA SHEET</button>` : ''}
-                ${c.srt ? `<button class="px-btn" onclick="downloadBlob('${escAttr(c.srt)}', 'subtitles.srt')">.SRT</button>` : ''}
-                <button class="px-btn honey" onclick="downloadBlob('${escAttr(c.mp4)}', 'polli-cut.mp4')">DOWNLOAD MP4</button>
+              <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                <button class="px-btn" onclick="copyText('${escAttr(cut.mp4)}', 'MP4 URL')">COPY URL</button>
+                <button class="px-btn" onclick="copyText('curl -L -o cut.mp4 \\'${escAttr(cut.mp4)}\\'', 'curl command')">CURL</button>
+                ${cut.sheet ? `<button class="px-btn" onclick="openLightbox('${escAttr(cut.sheet)}')">QA SHEET</button>` : ''}
+                ${cut.srt ? `<button class="px-btn" onclick="downloadBlob('${escAttr(cut.srt)}', 'subtitles.srt')">.SRT</button>` : ''}
+                <button class="px-btn honey" onclick="downloadBlob('${escAttr(cut.mp4)}', 'polli-cut.mp4')">DOWNLOAD MP4</button>
               </div>
             </div>
           </div>
@@ -1343,24 +1664,31 @@ Palette: honey gold & obsidian.
         return;
       }
 
-      // IDLE PIXEL-ART WELCOME STAGE
+      const lastEvs = (state.agentAct.events || []).slice(-3);
+      const lastSubs = state.agentAct.subagents || [];
       wrap.innerHTML = `
         <div class="monitor-screen">
           <div class="idle-stage">
             <div class="idle-art">
               <img src="assets/pixel-bee-storyboard.webp" class="pixel-art" alt="Pixel Bee Director" />
             </div>
-            <div>
-              <div class="px-font" style="font-size:0.7rem; color:var(--honey); margin-bottom:6px;">POLLINATIONS FILM WORKSTATION</div>
-              <h1 class="serif" style="margin:0 0 8px; font-size:1.55rem; line-height:1.15;">Direct short promos or 30-minute multi-chapter films.</h1>
-              <p style="margin:0; font-size:0.83rem; color:var(--text-2); line-height:1.5;">
-                Connect with Pollinations above, pick your target length (15s–30m), and let GPT-6.1 Terra auto-route Heavy Computer MCP &amp; parallel chapter subagents.
-              </p>
+            <div style="min-width:0;">
+              <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+                <span class="px-font" style="font-size:0.68rem; color:var(--mint);">● AGENT ONLINE</span>
+                <span class="mono" style="font-size:0.64rem; color:var(--text-3);">GPT-6.1 TERRA · UP TO 6 SUBAGENTS</span>
+              </div>
+              <div class="px-box" style="padding:10px 12px; margin-bottom:10px; background:var(--bg-0);">
+                <div class="mono" style="font-size:0.63rem; color:var(--honey); margin-bottom:4px;">LIVE AGENT STATUS</div>
+                <div style="font-size:0.8rem; color:var(--text-1); line-height:1.45;">
+                  ${lastEvs.length ? lastEvs.map((e) => `<div class="mono" style="font-size:0.68rem; color:var(--text-2);">› ${esc(e)}</div>`).join('') : 'Standing by. Ask a question, research live web facts, draft a DESIGN.md, spin up specialist subagents, or direct a film.'}
+                </div>
+                ${lastSubs.length ? `<div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:7px;">${lastSubs.map((s) => `<span class="worker-pill sub">✓ ${esc(s.role)}</span>`).join('')}</div>` : ''}
+              </div>
               <div class="template-row">
                 ${TEMPLATES.map((t, i) => `
                   <button class="tpl-card" onclick="loadTemplate(${i})">
-                    <div class="mono" style="font-size:0.62rem; color:var(--honey); margin-bottom:3px;">${t.tag}</div>
-                    <div style="font-size:0.76rem; font-weight:600; color:var(--text);">${t.title}</div>
+                    <div class="mono" style="font-size:0.6rem; color:var(--honey); margin-bottom:3px;">${t.tag}</div>
+                    <div style="font-size:0.75rem; font-weight:600; color:var(--text);">${t.title}</div>
                   </button>`).join('')}
               </div>
             </div>
@@ -1369,64 +1697,142 @@ Palette: honey gold & obsidian.
       `;
     }
 
+    function renderDynamicAgentCard() {
+      const box = document.getElementById('dynAgentWrap');
+      if (!box) return;
+      const a = state.agentAct;
+      const subs = a.subagents || [];
+      const evs = a.events || [];
+      box.innerHTML = `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; border-bottom:1px solid var(--border); padding-bottom:10px;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <img src="assets/pixel-bee-editor.webp" class="pixel-art" style="width:44px; height:44px; border:2px solid var(--honey); border-radius:4px;" alt="Agent Bee" />
+            <div>
+              <div class="px-font" style="font-size:0.72rem; color:var(--honey);">● ${esc(a.label)}</div>
+              <div class="mono" style="font-size:0.66rem; color:var(--text-2); margin-top:3px;">${esc(a.detail)}</div>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="mono" id="liveSmpte" style="font-size:0.76rem; color:var(--mint);">00:00:00:00</span>
+            <button class="px-btn danger" onclick="abortRun()">STOP</button>
+          </div>
+        </div>
+        ${subs.length ? `
+          <div>
+            <div class="mono" style="font-size:0.62rem; color:var(--sky); margin-bottom:6px;">ACTIVE SPECIALIST SUBAGENTS (${subs.length} / 6)</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:8px;">
+              ${subs.map((s) => `
+                <div class="px-box" style="padding:8px 10px; border-color:${s.status === 'DONE' ? 'var(--mint)' : 'var(--honey)'}; background:var(--bg-0);">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                    <span class="px-font" style="font-size:0.6rem; color:${s.status === 'DONE' ? 'var(--mint)' : 'var(--honey)'};">${esc(s.role)}</span>
+                    <span class="mono" style="font-size:0.58rem; color:${s.status === 'DONE' ? 'var(--mint)' : 'var(--honey)'};">${s.status === 'DONE' ? '✓ DONE' : '● WORKING'}</span>
+                  </div>
+                  <div class="mono" style="font-size:0.62rem; color:var(--text-2); line-height:1.35;">${esc(s.summary || s.task)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+        <div class="px-box" style="padding:10px 12px; background:var(--bg-0); flex:1; overflow-y:auto;">
+          <div class="mono" style="font-size:0.6rem; color:var(--text-3); margin-bottom:5px;">LIVE AGENT TRACE</div>
+          ${evs.map((e) => `<div class="mono" style="font-size:0.67rem; color:var(--text-1); margin-bottom:3px;">› ${esc(e)}</div>`).join('')}
+        </div>
+      `;
+    }
+
     function renderShotBin() {
       const bin = document.getElementById('shotBin');
-      const shots = state.latestCut?.shots || [];
+      const shots = currentProject().latestCut?.shots || [];
       document.getElementById('shotCountBadge').textContent = `${shots.length} SHOTS`;
       if (!shots.length) {
-        bin.innerHTML = `<div class="mono" style="font-size:0.68rem; color:var(--text-3);">Shots appear here once planned.</div>`;
+        bin.innerHTML = `<div class="mono" style="font-size:0.67rem; color:var(--text-3);">Shots appear here live as Stage 1 plans them.</div>`;
         return;
       }
       bin.innerHTML = shots.map((s) => `
-        <div class="shot-bin-card" onclick="quickPrompt('Improve Shot ${s.id} (${escAttr(s.title)}): make lighting and framing sharper')">
+        <div class="shot-bin-card ${state.selectedShotId === s.id ? 'selected' : ''}" onclick="selectShot(${s.id})">
           <div class="shot-bin-top">
-            <span class="px-font" style="font-size:0.64rem; color:var(--honey);">S0${s.id}</span>
+            <span class="px-font" style="font-size:0.62rem; color:var(--honey);">S0${s.id}</span>
             <span class="shot-badge">${esc(s.engine.replace('visuals_', ''))}</span>
           </div>
-          <div style="font-size:0.75rem; font-weight:600; margin-top:4px;">${esc(s.title)}</div>
-          <div class="mono" style="font-size:0.62rem; color:var(--text-3); margin-top:2px;">${esc(s.motion)} → ${esc(s.transition)}</div>
+          <div style="font-size:0.74rem; font-weight:600; margin-top:3px;">${esc(s.title)}</div>
+          <div class="mono" style="font-size:0.61rem; color:var(--text-3); margin-top:2px;">${esc(s.motion)} → ${esc(s.transition)}</div>
         </div>
       `).join('');
+    }
+
+    function fmtTc(sec) {
+      const s = Math.max(0, sec || 0);
+      const mm = String(Math.floor(s / 60)).padStart(2, '0');
+      const ss = String(Math.floor(s % 60)).padStart(2, '0');
+      const ff = String(Math.floor((s % 1) * 24)).padStart(2, '0');
+      return `00:${mm}:${ss}:${ff}`;
     }
 
     function renderTimeline() {
       const vLane = document.getElementById('tlVideoLane');
       const aLane = document.getElementById('tlAudioLane');
       const qLane = document.getElementById('tlQaLane');
-      const shots = state.latestCut?.shots || [];
-      if (!shots.length) return;
+      const cut = currentProject().latestCut;
+      const shots = cut?.shots || [];
+      if (!shots.length) {
+        const isFresh = state.busy && state.isProductionRun;
+        document.getElementById('tlDuration').textContent = isFresh ? '00:00:00:00 · PLANNING FRESH CUT...' : '00:00:00:00 / 00:00:00:00';
+        vLane.innerHTML = `<div class="tl-playhead" id="playheadV"></div><span class="mono" style="font-size:0.65rem; color:${isFresh ? 'var(--honey)' : 'var(--text-3)'}; padding-left:8px;">${isFresh ? 'GPT-6.1 Terra planning fresh storyboard shots...' : 'Ready for shot plan...'}</span>`;
+        aLane.innerHTML = `<div class="tl-playhead" id="playheadA"></div><span class="mono" style="font-size:0.65rem; color:var(--text-3); padding-left:8px;">${isFresh ? 'Auto-casting MAI Voice 2.1 Flash per shot...' : '44.1 kHz MAI Voice track (Auto / Multi-Voice)'}</span>`;
+        qLane.innerHTML = `<span class="mono" style="font-size:0.65rem; color:var(--text-3); padding-left:8px;">GPT-6.1 Terra 6-point Vision QA + ASS/.srt</span>`;
+        return;
+      }
 
-      document.getElementById('tlDuration').textContent = `00:00:${String(shots.length * 5).padStart(2, '0')}:00`;
-      vLane.innerHTML = shots.map((s) => `
-        <div class="tl-clip ${s.engine.startsWith('visuals_') ? 'diagram' : ''}" style="flex:1;" title="${escAttr(s.title)}" onclick="quickPrompt('Retake Shot ${s.id} (${escAttr(s.title)})')">
+      const totalSec = state.videoDurationSec || cut?.durationSec || (shots.length * 5);
+      document.getElementById('tlDuration').textContent = `00:00:00:00 / ${fmtTc(totalSec)}`;
+      vLane.innerHTML = `<div class="tl-playhead" id="playheadV"></div>` + shots.map((s) => `
+        <div class="tl-clip ${s.engine.startsWith('visuals_') ? 'diagram' : ''} ${state.selectedShotId === s.id ? 'selected' : ''}" style="flex:1;" title="Click to inspect & seek to Shot ${s.id}" onclick="selectShot(${s.id})">
           <span>S0${s.id} ${esc(s.title.slice(0, 14))}</span>
           <span style="opacity:0.7;">${esc(s.motion)}</span>
         </div>
       `).join('');
-      aLane.innerHTML = shots.map((s) => `
-        <div class="tl-clip audio" style="flex:1;">
+      aLane.innerHTML = `<div class="tl-playhead" id="playheadA"></div>` + shots.map((s) => `
+        <div class="tl-clip audio" style="flex:1;" onclick="selectShot(${s.id})">
           <span>VO S0${s.id}</span>
           <span style="opacity:0.75;">▁▃▆▄▇▃▁</span>
         </div>
       `).join('');
       qLane.innerHTML = `
         <div class="tl-clip" style="flex:1; border-color:var(--mint); background:var(--mint-dim);">
-          <span>VISION QA: ${esc(state.latestCut?.qaScore || 'VERIFIED')}</span>
-          <span>SRT LOCKED</span>
+          <span>VISION QA: ${esc(cut?.qaScore || 'PENDING')}</span>
+          <span>${cut?.srt ? 'SRT LOCKED' : '24FPS H.264'}</span>
         </div>
       `;
     }
 
+    function bindVideoPlayhead(vid) {
+      if (!vid || vid.dataset.bound === '1') return;
+      vid.dataset.bound = '1';
+      const sync = () => {
+        if (!vid.duration) return;
+        state.videoDurationSec = vid.duration;
+        const pct = Math.min(100, Math.max(0, (vid.currentTime / vid.duration) * 100));
+        const pv = document.getElementById('playheadV'), pa = document.getElementById('playheadA');
+        if (pv) { pv.style.display = 'block'; pv.style.left = pct + '%'; }
+        if (pa) { pa.style.display = 'block'; pa.style.left = pct + '%'; }
+        document.getElementById('tlDuration').textContent = `${fmtTc(vid.currentTime)} / ${fmtTc(vid.duration)}`;
+      };
+      vid.addEventListener('loadedmetadata', sync);
+      vid.addEventListener('timeupdate', sync);
+      vid.addEventListener('seeked', sync);
+    }
+
     function renderChat(scroll = false) {
       const feed = document.getElementById('chatFeed');
-      if (!state.messages.length) {
+      const msgs = currentProject().messages;
+      if (!msgs.length) {
         feed.innerHTML = `<div class="chat-msg" style="color:var(--text-3);">
-          <div class="chat-meta"><span>DIRECTOR READY</span><span>v4.0</span></div>
-          Pick a template on the monitor or write your own film brief below.
+          <div class="chat-meta"><span>DIRECTOR READY</span><span>v7.0</span></div>
+          Ask questions, brainstorm scripts, request links at $0, or describe a film to produce.
         </div>`;
         return;
       }
-      feed.innerHTML = state.messages.map((m) => {
+      feed.innerHTML = msgs.map((m) => {
         const tm = new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         if (m.role === 'user') {
           return `<div class="chat-msg user"><div class="chat-meta"><span>YOU</span><span>${tm}</span></div><div>${esc(m.display || m.content).replace(/\n/g, '<br/>')}</div></div>`;
@@ -1434,16 +1840,19 @@ Palette: honey gold & obsidian.
         if (m.error) {
           return `<div class="chat-msg err"><div class="chat-meta"><span>ERROR</span><span>${tm}</span></div><div>${esc(m.error)}</div></div>`;
         }
-        return `<div class="chat-msg"><div class="chat-meta"><span style="color:var(--honey);">DIRECTOR</span><span>${tm}</span></div><div class="md-lite">${m.content ? renderMd(m.content) : '<span class="mono" style="color:var(--honey);">Directing...</span>'}</div></div>`;
+        const dmMatch = (m.content || '').match(/```design-md\n([\s\S]*?)```/);
+        const applyBtn = dmMatch ? `<div style="margin-top:8px;"><button class="px-btn honey" onclick="applyDesignFromMsg('${escAttr(m.id)}')">★ APPLY TO DESIGN.MD</button></div>` : '';
+        return `<div class="chat-msg"><div class="chat-meta"><span style="color:var(--honey);">DIRECTOR</span><span>${tm}</span></div><div class="md-lite">${m.content ? renderMd(m.content) : '<span class="mono" style="color:var(--honey);">Thinking with GPT-6.1 Terra...</span>'}</div>${applyBtn}</div>`;
       }).join('');
       if (scroll) feed.scrollTop = feed.scrollHeight;
     }
 
     // =========================================================================
-    // BLOB MP4 HYDRATION & DOWNLOAD (BYPASSES media.pollinations.ai CSP)
+    // BLOB MP4 HYDRATION & UTILITIES
     // =========================================================================
     async function hydrateVideos() {
       for (const vid of document.querySelectorAll('video[data-video-for]')) {
+        bindVideoPlayhead(vid);
         const url = vid.getAttribute('data-video-for');
         const st = document.querySelector(`[data-status-for="${CSS.escape(url)}"]`);
         if (!url || vid.dataset.done === '1') continue;
@@ -1476,17 +1885,17 @@ Palette: honey gold & obsidian.
         const a = document.createElement('a');
         a.href = obj; a.download = filename; a.click();
         toast(`Downloading ${filename}`, 'ok');
-      } catch (_) {
-        window.open(url, '_blank', 'noopener');
-      }
+      } catch (_) { window.open(url, '_blank', 'noopener'); }
     }
 
-    // =========================================================================
-    // MARKDOWN, STORAGE & UTILITIES
-    // =========================================================================
+    async function copyText(txt, label) {
+      try { await navigator.clipboard.writeText(txt); toast(`Copied ${label}.`, 'ok'); }
+      catch (_) { toast('Copy failed.', 'err'); }
+    }
+
     function renderMd(md) {
       const blocks = [];
-      let s = String(md).replace(/```(\w*)\n([\s\S]*?)```/g, (_, _l, code) => {
+      let s = String(md).replace(/```([\w-]*)\n([\s\S]*?)```/g, (_, _l, code) => {
         const i = blocks.length;
         blocks.push(`<pre>${esc(code.replace(/\n$/, ''))}</pre>`);
         return `@@B${i}@@`;
@@ -1495,9 +1904,18 @@ Palette: honey gold & obsidian.
       s = esc(s);
       const out = s.split('\n').map((line) => {
         if (/^@@B\d+@@$/.test(line.trim())) return line.trim();
+        if (/^&gt;\s*(.+)/.test(line)) {
+          const inner = line.replace(/^&gt;\s*/, '');
+          if (/^\[SUBAGENT:DONE\]/.test(inner)) return `<div class="mono" style="font-size:0.63rem;padding:3px 7px;margin:2px 0;border-left:2px solid var(--mint);background:var(--bg-0);color:var(--mint);">✓ ${inl(inner.replace(/^\[SUBAGENT:DONE\]\s*/, ''))}</div>`;
+          if (/^\[SUBAGENT:START\]/.test(inner)) return `<div class="mono" style="font-size:0.63rem;padding:3px 7px;margin:2px 0;border-left:2px solid var(--sky);background:var(--bg-0);color:var(--sky);">● ${inl(inner.replace(/^\[SUBAGENT:START\]\s*/, ''))}</div>`;
+          if (/^\[AGENT:ERROR\]/.test(inner)) return `<div class="mono" style="font-size:0.65rem;padding:4px 8px;margin:3px 0;border-left:2px solid var(--rose);background:var(--bg-0);color:var(--rose);">⚠ ${inl(inner.replace(/^\[AGENT:ERROR\]\s*/, ''))}</div>`;
+          if (/^\[(AGENT:TOOL|STAGE 2|EXA|SUBAGENT|AGENT:DESIGN)\]/.test(inner)) return `<div class="mono" style="font-size:0.63rem;padding:3px 7px;margin:2px 0;border-left:2px solid var(--honey);background:var(--bg-0);color:var(--text-2);">⚡ ${inl(inner)}</div>`;
+          return `<blockquote>${inl(inner)}</blockquote>`;
+        }
         if (/^###\s+(.+)/.test(line)) return `<h3>${inl(line.slice(4))}</h3>`;
         if (/^##\s+(.+)/.test(line)) return `<h2>${inl(line.slice(3))}</h2>`;
         if (/^#\s+(.+)/.test(line)) return `<h1>${inl(line.slice(2))}</h1>`;
+        if (/^-\s+(.+)/.test(line)) return `<div style="padding-left:10px;margin:2px 0;">• ${inl(line.slice(2))}</div>`;
         if (!line.trim()) return '';
         return `<p>${inl(line)}</p>`;
       }).join('');
@@ -1512,34 +1930,12 @@ Palette: honey gold & obsidian.
         .replace(/(^|[^"'>])(https?:\/\/[^\s<]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
     }
 
-    function loadState() {
-      try {
-        const d = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
-        if (Array.isArray(d.messages)) state.messages = d.messages;
-        if (d.latestCut) state.latestCut = d.latestCut;
-      } catch (_) {}
-    }
-
-    function saveState() {
-      try {
-        localStorage.setItem(STORE_KEY, JSON.stringify({ messages: state.messages, latestCut: state.latestCut }));
-      } catch (_) {}
-    }
-
-    function resetSession() {
-      if (state.busy) abortRun();
-      state.messages = [];
-      state.latestCut = null;
-      saveState();
-      renderAll();
-      toast('Fresh studio session ready.');
-    }
-
     function exportSession() {
-      if (!state.messages.length) return toast('Nothing to export yet.');
-      const md = state.messages.map((m) => `## ${m.role === 'user' ? 'Brief' : 'Director'}\n\n${m.content || m.error || ''}`).join('\n\n---\n\n');
+      const msgs = currentProject().messages;
+      if (!msgs.length) return toast('Nothing to export yet.');
+      const md = msgs.map((m) => `## ${m.role === 'user' ? 'Brief' : 'Director'}\n\n${m.display || m.content || m.error || ''}`).join('\n\n---\n\n');
       const u = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
-      const a = document.createElement('a'); a.href = u; a.download = 'polli-director-session.md'; a.click();
+      const a = document.createElement('a'); a.href = u; a.download = `${currentProject().title.toLowerCase()}.md`; a.click();
       URL.revokeObjectURL(u);
     }
 

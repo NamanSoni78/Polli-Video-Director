@@ -40,3 +40,23 @@
 - Built `studio/index.html` matching Pollinations.ai's official visual system (`Fraunces` + `Inter` + `JetBrains Mono`, Warm Obsidian Dark / Warm Stone Light toggle, honey-gold `#f2c14e` accents), official `<polli-connect>` BYOP (zero manual `sk_` input), 3 custom `microsoft/mai-image-2.7-flash` Bee Director WebP illustrations (`35–38 KB` each), animated Bee Production Theater (floating pollen canvas, fluttering mini-bee SVG, scrolling filmstrip sprockets, 4-stage live stepper), and Blob-backed native MP4 playback bypassing `media.pollinations.ai`'s `sandbox` CSP.
 - Deployed live to `https://polli-video-director.pollinations.app` via `PUT /account/sites/polli-video-director` (200 OK).
 - **Verification**: All **12/12 unit tests** pass (`npm test`), `agent.ts` is `62,940` bytes (`< 65,536`).
+
+## 2026-12-15 — v5.0 Dynamic GPT-6.1 Terra Tool-Calling Router & Pixel-Art Film Workstation
+- Verified live that `openai/gpt-6.1-terra` natively supports OpenAI `tools` function calling on Pollinations.
+- Upgraded `agent.ts` to route dynamically between conversational chat (`$0`), `get_session_links` (full multi-turn history scan), `plan_video`, and `produce_video`.
+- Fixed `audioDurationSec` `NaN` calculation in Auto Heavy Computer MCP and added real-time SSE stage streaming.
+- Built and deployed the Pollinations Pixel-Art Film Workstation (`studio/index.html`) with BYOP `<polli-connect>`, custom pixel-art Bee assets, interactive NLE timeline, and live streaming chat to `https://polli-video-director.pollinations.app`.
+
+## 2026-12-15 — v6.0 YouTube-Grade Director (Exa MCP, ASS Subtitles, Auto Multi-Voice, PiP, DESIGN.md & Timeline Fix)
+- **Live Exa Web Search MCP (`exa:web_search_exa`)**: Verified live JSON-RPC schema on `https://gen.pollinations.ai/mcp/exa` and added both conversational `web_research` tool calls and `--research=<query>` script grounding.
+- **Burned-In Diverse Subtitles (`.ass`)**: Added 6 styles (`none`, `cinematic`, `youtube_bold`, `neon_box`, `minimal_lower`, `karaoke_gold`), 3 positions (`bottom`, `center`, `top`), and 3 sizes (`sm`, `md`, `lg`) rendered via `computer:bash` FFmpeg `ass=subtitles.ass`.
+- **YouTube-Grade AI Editorial Control**: Added 11 camera motions (`dolly_push`, `zoom_in`, `zoom_out`, `pan_left`, `pan_right`, `tilt_up`, `tilt_down`, `ken_burns_diag`, `dramatic_punch`, `handheld_drift`, `static`), 11 transitions, 5 color grades, AI-decided **Picture-in-Picture (`pipPrompt`/`pipPos`)**, per-shot exact `durationSec`, per-shot `atempo` speed & `volume`, and **`--voice=auto` multi-character casting**.
+- **Custom `DESIGN.md` Flavor Support**: Added `[Design Spec: ...]` parsing in `agent.ts` and a dedicated `DESIGN.md` panel (`.md` upload + `"AI Draft"` button) in `studio/index.html`.
+- **Fixed Stale Timeline Bug**: Starting a fresh video production now archives the previous cut and immediately resets the NLE timeline & shot bin to `00:00:00:00 · PLANNING FRESH CUT...` until Stage 1 streams the new shots.
+- **Verification**: All **20/20 unit tests** pass (`npm test`), `agent.ts` is `65,331` bytes (`< 65,536`), and v6.0 `studio/index.html` is deployed live on `https://polli-video-director.pollinations.app` (`HTTP/2 200`).
+
+## 2026-12-15 — v7.0 True Autonomous ReAct Agent, Dynamic Subagent Squad (up to 6) & Live Agent Activity Workstation
+- Upgraded `agent.ts` (`63,605` bytes `< 65,536`, **23/23 tests passing**) to a true multi-step GPT-6.1 Terra ReAct tool-calling loop with 6 tools (`get_session_links`, `web_search`, `delegate_subagents` up to 6 parallel specialists, `save_design_spec`, `plan_video`, `produce_video`) and ZERO accidental fallthrough to rendering on questions or `DESIGN.md` drafting.
+- Added **Dynamic Mode (`mode=dynamic`)** where AI decides shot-by-shot between MAI Image 2.7 Flash vs AI Video (`minimax-h3`/`wan-2.2-fast`), removed Dry-Run from Studio Engine, and added **`Auto`** default Target Length.
+- Replaced the static Studio hero block with a **Dynamic Live Agent Activity Canvas** showing real-time agent decisions, Exa research, live **Subagent Squad cards (up to 6)**, and 1-click **"Apply to DESIGN.md"**.
+- Deployed v7.0 Studio live to `https://polli-video-director.pollinations.app`.

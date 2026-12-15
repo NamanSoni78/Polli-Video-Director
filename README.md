@@ -1,6 +1,6 @@
 <div align="center">
 
-> **Live Web Studio (BYOP):** https://polli-video-director.pollinations.app — official Pollinations-themed studio with `Connect with Pollinations`, animated Bee Production Theater, and native in-browser MP4 playback (`studio/index.html`).
+> **Live Web Studio v7.0 (BYOP):** https://polli-video-director.pollinations.app — Pixel-Art Pollinations Film Workstation (`studio/index.html`) with `Connect with Pollinations`, Bee Production Theater, NLE Timeline, `DESIGN.md` Flavor Panel, ASS Subtitle Studio, Auto Multi-Voice, and Exa Live Web Research.
 
 
 # Polli-Video-Director
@@ -9,8 +9,8 @@
 
 [![Quest #22497](https://img.shields.io/badge/Pollinations-Quest%20%2322497-38bdf8?style=for-the-badge)](https://github.com/pollinations/pollinations/issues/22497)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34d399?style=for-the-badge)](LICENSE)
-[![Agent Size](https://img.shields.io/badge/agent.ts-53.9%20KiB%20%2F%2064%20KiB-a78bfa?style=for-the-badge)](agent.ts)
-[![Tests](https://img.shields.io/badge/Tests-7%2F7%20Passing-22c55e?style=for-the-badge)](tests/agent.test.mjs)
+[![Agent Size](https://img.shields.io/badge/agent.ts-62.1%20KiB%20%2F%2064%20KiB-a78bfa?style=for-the-badge)](agent.ts)
+[![Tests](https://img.shields.io/badge/Tests-23%2F23%20Passing-22c55e?style=for-the-badge)](tests/agent.test.mjs)
 [![AGPL Free](https://img.shields.io/badge/Dependencies-Zero%20AGPL-f59e0b?style=for-the-badge)](CREDITS.md)
 
 **Dual-packaged in one repo:**
@@ -24,7 +24,8 @@
 
 Most AI video agents either stitch static slides together without checking the result, or burn expensive video-generation credits on every single shot. **Polli-Video-Director** takes a **CodeAct ("video as code")** approach:
 
-- **Low-Budget Mode by Default (`~$0.015–$0.025/video`):** Zero paid video models required. Generates sharp keyframes with **`openmoss/moss-image`** + data visuals via **`visuals` MCP** + voiceover via **`microsoft/mai-voice-2.1-flash`**, then animates stills using **2× supersampled, cosine-eased FFmpeg camera scripts** (`dolly_push`, `pan_left`, `pan_right`, `tilt_up`, `tilt_down`, `zoom_out`), cinematic `unsharp` + `vignette` grading, and a font-free animated timeline progress bar.
+- **v7.0 Dynamic Tool-Calling Director (`openai/gpt-6.1-terra`):** Dynamically decides whether to reply conversationally (`$0`), return session links (`get_session_links`), run live web research (`exa:web_search_exa`), preview a storyboard (`plan_video`), or produce a full YouTube-grade cut (`produce_video`) up to **30 minutes** via parallel chapter sub-directors.
+- **Image-Only Budget Mode by Default (`~$0.015/video`):** Zero paid video models required. Uses **`microsoft/mai-image-2.7-flash`** + **`visuals` MCP** + **`microsoft/mai-voice-2.1-flash`** (with **`auto` multi-character voice casting**, per-shot `durationSec`, `atempo` speed, and `volume`), **11 eased camera motions**, **11 transitions**, **5 color grades**, **Picture-in-Picture (`pipPrompt`)**, **6 burned-in `.ass` subtitle styles** (with position & size controls), and custom **`DESIGN.md`** brand flavor specs.
 - **Zero-Cost `--dry-run` · `--heavy-edit` (`computer` MCP heavy-edit compositor) Cost Preview:** Plans the full storyboard with **`openai/gpt-6.1-terra`** and outputs an exact cost estimate (`$0.0003` spent) before rendering a single image or audio file.
 - **Opt-In Cinematic AI Video Mode (`--mode=video` / `--with-video`):** Routes the hero shot to **`minimax/minimax-h3`** (5s with stereo audio) and secondary motion shot to **`alibaba/wan-2.2-fast`** (5s, `$0.05`), with automatic fallback to script-animated MOSS images if a paid call fails.
 - **Closed-Loop Visual QA & Self-Healing:** Never ships Cut v1 blind. Extracts a multi-shot contact sheet, runs `signalstats` YAVG luminance + duration-drift telemetry + **`openai/gpt-6.1-terra` Vision Critic**, automatically patches exposure/crop/transitions, re-renders Cut v2, and runs **Pass-2 verification**.

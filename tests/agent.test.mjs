@@ -613,3 +613,535 @@ test("v4.0 long-form (--duration=5m) spawns parallel chapter subagents and auto-
     assert.ok(heavyCalls.length >= 1, "Expected auto heavy-edit routing to computer:bash for 5m film");
     assert.match(text, /\[SUBAGENT\]/);
 });
+
+test("v5.0 dynamic GPT-6.1 Terra tool-calling router replies conversationally without spending media MCPs", async () => {
+    const { agent } = await loadAgent();
+    const rt = createMockRuntime();
+    const customPollinations = async (urlPath, init = {}) => {
+        const body = JSON.parse(init.body || "{}");
+        if (Array.isArray(body.tools) && !body.messages.some((m) => m.role === "tool")) {
+            return Response.json({
+                choices: [{
+                    message: {
+                        role: "assistant",
+                        content: "For a 15s dark-mode launch reel, try opening with a 2-second kinetic hook followed by a clean workflow diagram.",
+                    },
+                }],
+                usage: { prompt_tokens: 180, completion_tokens: 45 },
+            });
+        }
+        return rt.pollinations(urlPath, init);
+    };
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+                input: "Can you suggest 3 hook ideas for my SaaS video?\n\n[Studio Preferences: mode=image-only duration=15s aspect=16:9 voice=harper]",
+                stream: false,
+            }),
+        }),
+        pollinations: customPollinations,
+        mcp: rt.mcp,
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    assert.match(json.output[0].content[0].text, /kinetic hook/i);
+    assert.equal(rt.mcpCalls.length, 0, "Conversational reply must spend zero media MCPs");
+});
+
+test("v5.0 multi-turn link query with Studio Preferences finds MP4 URL from earlier assistant turns at $0", async () => {
+    const { agent } = await loadAgent();
+    const rt = createMockRuntime();
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+                input: [
+                    { role: "user", content: "Make a promo for PulseFlow" },
+                    { role: "assistant", content: "### 2. Final Video (20.1s)\n- **Direct MP4 URL:** https://media.pollinations.ai/older-cut-999\n- **Subtitles (.srt):** https://media.pollinations.ai/older-sub-999" },
+                    { role: "user", content: "What voice did you use?" },
+                    { role: "assistant", content: "I used en-US-Harper via MAI Voice 2.1 Flash." },
+                    { role: "user", content: "bro give me video link please\n\n[Studio Preferences: mode=image-only duration=15s aspect=16:9 voice=harper]" },
+                ],
+                stream: false,
+            }),
+        }),
+        pollinations: rt.pollinations,
+        mcp: rt.mcp,
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    const text = json.output[0].content[0].text;
+    assert.match(text, /older-cut-999/);
+    assert.match(text, /older-sub-999/);
+    assert.equal(rt.mcpCalls.length, 0, "Link follow-up must spend zero media MCPs");
+});
+
+test("v5.0 GPT-6.1 Terra produce_video tool call applies structured duration/voice/heavy_edit args", async () => {
+    const { agent } = await loadAgent();
+    const rt = createMockRuntime();
+    const customPollinations = async (urlPath, init = {}) => {
+        const body = JSON.parse(init.body || "{}");
+        if (Array.isArray(body.tools)) {
+            return Response.json({
+                choices: [{
+                    message: {
+                        role: "assistant",
+                        content: null,
+                        tool_calls: [{
+                            id: "call_1",
+                            type: "function",
+                            function: {
+                                name: "produce_video",
+                                arguments: JSON.stringify({
+                                    prompt: "A 2-minute explainer on Mars solar sails",
+                                    mode: "image-only",
+                                    duration_sec: 120,
+                                    voice: "priya",
+                                    heavy_edit: "auto",
+                                }),
+                            },
+                        }],
+                    },
+                }],
+                usage: { prompt_tokens: 200, completion_tokens: 60 },
+            });
+        }
+        return rt.pollinations(urlPath, init);
+    };
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+                input: "Make a 2 minute explainer on Mars solar sails with Priya voice",
+                stream: false,
+            }),
+        }),
+        pollinations: customPollinations,
+        mcp: rt.mcp,
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    const text = json.output[0].content[0].text;
+    assert.match(text, /\[SUBAGENT\]/);
+    const ttsCalls = rt.mcpCalls.filter((c) => c.tool === "generateAudio");
+    assert.ok(ttsCalls.length >= 2 && ttsCalls.every((c) => c.args.voice === "en-IN-Priya"));
+    const heavyCalls = rt.mcpCalls.filter((c) => c.server === "computer" && c.tool === "bash" && String(c.args.command || "").includes("heavy_cut.mp4"));
+    assert.ok(heavyCalls.length >= 1, "Expected auto heavy-edit via computer:bash for 120s video");
+});
+
+test("v6.0 Exa MCP web_research tool call answers live web query without rendering video", async () => {
+    const { agent } = await loadAgent();
+    const rt = createMockRuntime();
+    let exaCalled = false;
+    const customMcp = async (server, tool, args) => {
+        if (server === "exa" && tool === "web_search_exa") {
+            exaCalled = true;
+            return {
+                content: [{
+                    type: "text",
+                    text: JSON.stringify({
+                        results: [{ title: "Pollinations 2026 Update", url: "https://pollinations.ai", text: "Pollinations launched GPT-6.1 Terra and MAI Image 2.7 Flash." }],
+                    }),
+                }],
+            };
+        }
+        return rt.mcp(server, tool, args);
+    };
+    const customPollinations = async (urlPath, init = {}) => {
+        const body = JSON.parse(init.body || "{}");
+        if (Array.isArray(body.tools) && !body.messages.some((m) => m.role === "tool")) {
+            return Response.json({
+                choices: [{
+                    message: {
+                        role: "assistant",
+                        content: null,
+                        tool_calls: [{
+                            id: "call_exa",
+                            type: "function",
+                            function: { name: "web_research", arguments: JSON.stringify({ query: "Pollinations 2026 models" }) },
+                        }],
+                    },
+                }],
+                usage: { prompt_tokens: 120, completion_tokens: 30 },
+            });
+        }
+        return Response.json({
+            choices: [{ message: { role: "assistant", content: "According to Exa search, Pollinations launched GPT-6.1 Terra and MAI Image 2.7 Flash (https://pollinations.ai)." } }],
+            usage: { prompt_tokens: 150, completion_tokens: 40 },
+        });
+    };
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ input: "Search the web for latest Pollinations 2026 models", stream: false }),
+        }),
+        pollinations: customPollinations,
+        mcp: customMcp,
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    const text = json.output[0].content[0].text;
+    assert.equal(exaCalled, true, "Expected exa:web_search_exa to be invoked");
+    assert.match(text, /GPT-6\.1 Terra/);
+    assert.equal(rt.mcpCalls.filter((c) => c.tool === "generateImage").length, 0, "Should not render video for research-only request");
+});
+
+test("v6.0 ASS burned-in subtitles (youtube_bold/center/lg) + Picture-in-Picture auto-routes to computer:bash", async () => {
+    const { agent } = await loadAgent();
+    const rt = createMockRuntime();
+    const customPollinations = async (urlPath, init = {}) => {
+        const body = JSON.parse(init.body || "{}");
+        const sys = String(body.messages?.[0]?.content || "");
+        if (sys.includes("Polli-Video-Director v7.0")) {
+            return Response.json({
+                choices: [{
+                    message: {
+                        role: "assistant",
+                        content: JSON.stringify({
+                            title: "PiP + Subtitles Demo",
+                            styleBible: "Crisp tech YouTube documentary",
+                            aspect: "16:9",
+                            voice: "auto",
+                            colorGrade: "teal_orange",
+                            shots: [
+                                { id: 1, title: "Intro Hook", engine: "ai_image", visualPrompt: "Neon studio desk", pipPrompt: "Glowing telemetry chart overlay", pipPos: "top_right", narration: "Welcome to the breakdown.", durationSec: 2, audioSpeed: 1.15, audioVolume: 1.1, voice: "en-US-Harper", motion: "dramatic_punch", transition: "smoothleft", fitMode: "cover" },
+                                { id: 2, title: "Deep Dive", engine: "ai_image", visualPrompt: "Server rack close up", narration: "Here is why speed matters.", durationSec: 3, audioSpeed: 0.95, audioVolume: 0.9, voice: "en-IN-Dhruv", motion: "ken_burns_diag", transition: "fade", fitMode: "cover" },
+                            ],
+                        }),
+                    },
+                }],
+                usage: { prompt_tokens: 200, completion_tokens: 180 },
+            });
+        }
+        return rt.pollinations(urlPath, init);
+    };
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+                input: "Make a tech breakdown --image-only --voice=auto --subtitles=youtube_bold --sub-pos=center --sub-size=lg --shots=2",
+                stream: false,
+            }),
+        }),
+        pollinations: customPollinations,
+        mcp: rt.mcp,
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    const text = json.output[0].content[0].text;
+    assert.match(text, /ASS=youtube_bold/);
+    assert.match(text, /ass=subtitles\.ass/);
+    assert.match(text, /overlay=/);
+    assert.match(text, /atempo=1\.15/);
+    assert.match(text, /volume=1\.1/);
+    const ttsVoices = rt.mcpCalls.filter((c) => c.tool === "generateAudio").map((c) => c.args.voice);
+    assert.deepEqual(ttsVoices, ["en-US-Harper", "en-IN-Dhruv"]);
+    const jsCalls = rt.mcpCalls.filter((c) => c.server === "computer" && c.tool === "javascript");
+    assert.ok(jsCalls.some((c) => String(c.args.code || "").includes("subtitles.ass")), "Expected subtitles.ass written to computer workspace");
+    const heavyCalls = rt.mcpCalls.filter((c) => c.server === "computer" && c.tool === "bash" && String(c.args.command || "").includes("heavy_cut.mp4"));
+    assert.ok(heavyCalls.length >= 1, "Expected ASS + PiP to auto-route to computer:bash");
+});
+
+test("v6.0 DESIGN.md [Design Spec: ...] tag is injected into planner prompt and stripped from clean prompt", async () => {
+    const { agent } = await loadAgent();
+    const rt = createMockRuntime();
+    let seenDesignInPlanner = false;
+    const customPollinations = async (urlPath, init = {}) => {
+        const body = JSON.parse(init.body || "{}");
+        const sys = String(body.messages?.[0]?.content || "");
+        if (sys.includes("Polli-Video-Director v7.0") && sys.includes("Cyberpunk amber noir")) {
+            seenDesignInPlanner = true;
+        }
+        return rt.pollinations(urlPath, init);
+    };
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+                input: "Explain quantum tunneling --dry-run\n[Design Spec: Cyberpunk amber noir palette, 2s fast hook cuts, karaoke_gold subtitles]",
+                stream: false,
+            }),
+        }),
+        pollinations: customPollinations,
+        mcp: rt.mcp,
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    const text = json.output[0].content[0].text;
+    assert.equal(seenDesignInPlanner, true, "Expected DESIGN.md spec to be injected into planner system prompt");
+    assert.doesNotMatch(text, /\[Design Spec:/, "Clean prompt output should strip internal [Design Spec: ...] tag");
+});
+
+test("v6.0 --research flag grounds video script via Exa MCP before planning", async () => {
+    const { agent } = await loadAgent();
+    const rt = createMockRuntime();
+    let exaUsed = false;
+    let plannerSawExa = false;
+    const customMcp = async (server, tool, args) => {
+        if (server === "exa" && tool === "web_search_exa") {
+            exaUsed = true;
+            return { content: [{ type: "text", text: JSON.stringify({ results: [{ title: "Starship Flight 9", url: "https://example.com", text: "Booster caught in 7 minutes." }] }) }] };
+        }
+        return rt.mcp(server, tool, args);
+    };
+    const customPollinations = async (urlPath, init = {}) => {
+        const body = JSON.parse(init.body || "{}");
+        const sys = String(body.messages?.[0]?.content || "");
+        if (sys.includes("Booster caught in 7 minutes")) plannerSawExa = true;
+        return rt.pollinations(urlPath, init);
+    };
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ input: "Make a documentary about Starship --dry-run --research=Starship Flight 9", stream: false }),
+        }),
+        pollinations: customPollinations,
+        mcp: customMcp,
+    });
+    assert.equal(res.status, 200);
+    assert.equal(exaUsed, true, "Expected Exa MCP to run during --research");
+    assert.equal(plannerSawExa, true, "Expected Exa research snippets to ground the planner");
+});
+
+test("v7.0 Dynamic Mode (mode=dynamic, duration=auto) lets AI mix ai_video + ai_image dynamically", async () => {
+    const { agent } = await loadAgent();
+    const rt = createMockRuntime();
+    const customPollinations = async (urlPath, init = {}) => {
+        const body = JSON.parse(init.body || "{}");
+        const sys = String(body.messages?.[0]?.content || "");
+        if (sys.includes("DYNAMIC MODE")) {
+            return Response.json({
+                choices: [{
+                    message: {
+                        role: "assistant",
+                        content: JSON.stringify({
+                            title: "Dynamic Mix Cut",
+                            styleBible: "Cinematic hybrid",
+                            aspect: "16:9",
+                            voice: "auto",
+                            shots: [
+                                { id: 1, title: "Hero Flythrough", engine: "ai_video", videoTier: "hero", visualPrompt: "Drone shot over Jaipur", narration: "Welcome to Jaipur.", durationSec: 5, motion: "dolly_push", transition: "fade" },
+                                { id: 2, title: "Data Insight", engine: "ai_image", visualPrompt: "Architectural blueprint", narration: "Every line has geometry.", durationSec: 3, motion: "ken_burns_diag", transition: "dissolve" },
+                            ],
+                        }),
+                    },
+                }],
+                usage: { prompt_tokens: 180, completion_tokens: 140 },
+            });
+        }
+        return rt.pollinations(urlPath, init);
+    };
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+                input: "Make a dynamic trailer about Jaipur --mode=dynamic --shots=2\n[Studio Preferences: mode=dynamic duration=auto heavy_edit=auto aspect=16:9 voice=auto]",
+                stream: false,
+            }),
+        }),
+        pollinations: customPollinations,
+        mcp: rt.mcp,
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    const text = json.output[0].content[0].text;
+    assert.match(text, /Dynamic Mode/);
+    assert.equal(rt.mcpCalls.filter((c) => c.tool === "generateVideo").length, 1, "Dynamic mode should call generateVideo for hero ai_video shot");
+    assert.equal(rt.mcpCalls.filter((c) => c.tool === "generateImage").length, 1, "Dynamic mode should call generateImage for ai_image shot");
+});
+
+test("v7.0 delegate_subagents runs parallel specialist subagents (up to 6) with live telemetry", async () => {
+    const { agent } = await loadAgent();
+    const rt = createMockRuntime();
+    let subCalls = 0;
+    const customPollinations = async (urlPath, init = {}) => {
+        const body = JSON.parse(init.body || "{}");
+        const sys = String(body.messages?.[0]?.content || "");
+        if (sys.includes('specialist subagent')) {
+            subCalls++;
+            return Response.json({
+                choices: [{ message: { role: "assistant", content: `Specialist output #${subCalls}: locked optimal timing and style.` } }],
+                usage: { prompt_tokens: 60, completion_tokens: 30 },
+            });
+        }
+        if (Array.isArray(body.tools) && !body.messages.some((m) => m.role === "tool")) {
+            return Response.json({
+                choices: [{
+                    message: {
+                        role: "assistant",
+                        content: null,
+                        tool_calls: [{
+                            id: "call_sub",
+                            type: "function",
+                            function: {
+                                name: "delegate_subagents",
+                                arguments: JSON.stringify({
+                                    tasks: [
+                                        { role: "Subtitle Stylist", instruction: "Pick punchy karaoke_gold subtitle pacing" },
+                                        { role: "Voice & SFX Director", instruction: "Cast Harper + Dhruv with crisp pauses" },
+                                        { role: "Visual & PiP Director", instruction: "Plan 2s hook + top_right chart PiP" },
+                                    ],
+                                }),
+                            },
+                        }],
+                    },
+                }],
+                usage: { prompt_tokens: 120, completion_tokens: 50 },
+            });
+        }
+        return Response.json({
+            choices: [{ message: { role: "assistant", content: "My 3 specialist subagents (Subtitles, Voice & SFX, Visual & PiP) prepared the full plan! Want me to render it now?" } }],
+            usage: { prompt_tokens: 160, completion_tokens: 40 },
+        });
+    };
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ input: "Use subagents to design subtitles, audio, and PiP for my AI documentary", stream: false }),
+        }),
+        pollinations: customPollinations,
+        mcp: rt.mcp,
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    const text = json.output[0].content[0].text;
+    assert.equal(subCalls, 3, "Expected 3 parallel specialist subagents to execute");
+    assert.match(text, /\[SUBAGENT:START\] Subtitle Stylist/);
+    assert.match(text, /\[SUBAGENT:DONE\] Voice & SFX Director/);
+    assert.equal(rt.mcpCalls.length, 0, "Subagent planning without render must spend zero media MCPs");
+});
+
+test("v7.0 save_design_spec drafts DESIGN.md at $0 and casual questions never fall through to render", async () => {
+    const { agent } = await loadAgent();
+    const rt = createMockRuntime();
+    const customPollinations = async (urlPath, init = {}) => {
+        const body = JSON.parse(init.body || "{}");
+        if (Array.isArray(body.tools)) {
+            return Response.json({
+                choices: [{
+                    message: {
+                        role: "assistant",
+                        content: null,
+                        tool_calls: [{
+                            id: "call_ds",
+                            type: "function",
+                            function: {
+                                name: "save_design_spec",
+                                arguments: JSON.stringify({
+                                    title: "Tech Noir YouTube DESIGN.md",
+                                    markdown: "# Visual Palette\n- Obsidian + Amber Honey\n# Subtitles\n- youtube_bold, bottom, md",
+                                }),
+                            },
+                        }],
+                    },
+                }],
+                usage: { prompt_tokens: 100, completion_tokens: 50 },
+            });
+        }
+        return rt.pollinations(urlPath, init);
+    };
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+                input: "Write me a concise reusable DESIGN.md style guide for my YouTube channel without rendering a video yet.\n[Studio Preferences: mode=image-only duration=auto heavy_edit=auto]",
+                stream: false,
+            }),
+        }),
+        pollinations: customPollinations,
+        mcp: rt.mcp,
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    const text = json.output[0].content[0].text;
+    assert.match(text, /```design-md/);
+    assert.match(text, /Obsidian \+ Amber Honey/);
+    assert.equal(rt.mcpCalls.length, 0, "DESIGN.md drafting must NEVER trigger media rendering");
+});
+
+test("v7.1 ASS subtitles strip {} braces, wrap 9:16 lines, and invalid xfade transitions fall back to fade", async () => {
+    const { agent } = await loadAgent();
+    const rt = createMockRuntime();
+    const customPollinations = async (urlPath, init = {}) => {
+        const body = JSON.parse(init.body || "{}");
+        const sys = String(body.messages?.[0]?.content || "");
+        if (sys.includes("Polli-Video-Director v7.0")) {
+            return Response.json({
+                choices: [{
+                    message: {
+                        role: "assistant",
+                        content: JSON.stringify({
+                            title: "Shorts Safety Test",
+                            styleBible: "Bold vertical",
+                            aspect: "9:16",
+                            voice: "auto",
+                            shots: [
+                                { id: 1, title: "Intro", engine: "ai_image", visualPrompt: "City skyline", narration: "Big {O(n)} complexity explained super clearly for vertical mobile viewers.", caption: "Big {O(n)} complexity explained super clearly for mobile", durationSec: 3, motion: "dolly_push", transition: "fade" },
+                                { id: 2, title: "Next", engine: "ai_image", visualPrompt: "Code screen", narration: "Watch how fast it runs.", caption: "Watch how fast it runs", durationSec: 3, motion: "zoom_out", transition: "invalid_magic_wipe" },
+                            ],
+                        }),
+                    },
+                }],
+                usage: { prompt_tokens: 150, completion_tokens: 120 },
+            });
+        }
+        return rt.pollinations(urlPath, init);
+    };
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ input: "Make a 9:16 short --image-only --aspect=9:16 --subtitles=youtube_bold --shots=2", stream: false }),
+        }),
+        pollinations: customPollinations,
+        mcp: rt.mcp,
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    const text = json.output[0].content[0].text;
+    assert.doesNotMatch(text, /invalid_magic_wipe/, "Unsupported xfade transition must never reach FFmpeg");
+    const jsCalls = rt.mcpCalls.filter((c) => c.server === "computer" && c.tool === "javascript");
+    const assCode = jsCalls.map((c) => String(c.args.code || "")).join("\n");
+    assert.match(assCode, /WrapStyle: 2/);
+    assert.match(assCode, /Big O\(n\)/, "Braces {} in caption must be stripped so libass never breaks");
+});
+
+test("v7.1 <<DESIGN_SPEC>> preserves Markdown [brackets] cleanly without corrupting prompt", async () => {
+    const { agent } = await loadAgent();
+    const rt = createMockRuntime();
+    let sawBracketSpec = false;
+    const customPollinations = async (urlPath, init = {}) => {
+        const body = JSON.parse(init.body || "{}");
+        const sys = String(body.messages?.[0]?.content || "");
+        if (sys.includes("[Hero Hook]") && sys.includes("[Fast 2s Cuts]")) sawBracketSpec = true;
+        return rt.pollinations(urlPath, init);
+    };
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+                input: "Explain black holes --dry-run\n[Studio Preferences: mode=image-only duration=auto]\n<<DESIGN_SPEC>># Channel Rules\n- [Hero Hook] in first 2s\n- [Fast 2s Cuts] on B-roll<</DESIGN_SPEC>>",
+                stream: false,
+            }),
+        }),
+        pollinations: customPollinations,
+        mcp: rt.mcp,
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    const text = json.output[0].content[0].text;
+    assert.equal(sawBracketSpec, true, "Expected <<DESIGN_SPEC>> with Markdown brackets to reach planner intact");
+    assert.doesNotMatch(text, /<<DESIGN_SPEC>>/, "Internal <<DESIGN_SPEC>> wrapper must be stripped from output");
+});
