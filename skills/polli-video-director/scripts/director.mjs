@@ -72,7 +72,7 @@ function parseArgs(argv) {
         videoModel: "auto", // auto (minimax/minimax-h3 hero + alibaba/wan-2.2-fast secondary) | explicit model ID
         ttsModel: "microsoft/mai-voice-2.1-flash",
         musicModel: "elevenlabs/music-v2",
-        visionModel: "openai/gpt-6-luna",
+        visionModel: "openai/gpt-6.1-terra",
     };
 
     for (let i = 0; i < args.length; i++) {

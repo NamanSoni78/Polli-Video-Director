@@ -150,8 +150,8 @@ interface DirectorOptions {
     cleanPrompt: string;
 }
 
-const PLANNER_MODELS = ["openai/gpt-6-luna", "openai/gpt-6.1-terra", "z-ai/glm-5.3-flash"] as const;
-const VISION_MODELS = ["openai/gpt-6-luna", "openai/gpt-6.1-terra", "z-ai/glm-5.3-flash"] as const;
+const PLANNER_MODELS = ["openai/gpt-6.1-terra", "openai/gpt-6-luna", "z-ai/glm-5.3-flash"] as const;
+const VISION_MODELS = ["openai/gpt-6.1-terra", "openai/gpt-6-luna", "z-ai/glm-5.3-flash"] as const;
 const DEFAULT_IMAGE_MODEL = "microsoft/mai-image-2.7-flash";
 const IMAGE_FALLBACK_CHAIN = ["openmoss/moss-image", "black-forest-labs/flux.1-schnell"] as const;
 const VIDEO_MODEL_FAST = "alibaba/wan-2.2-fast";
@@ -464,7 +464,7 @@ async function planProduction(
     const engineGuidance =
         opts.mode === "video"
             ? `Use "ai_video" for 1-2 hero motion shots (videoTier "hero" for shot 1, "fast" for shot 2), "visuals_chart" or "visuals_diagram" for 1 explainer shot, and "ai_image" for the rest.`
-            : `IMAGE-ONLY BUDGET MODE: STRICTLY NEVER use "ai_video". Blend "ai_image" (openmoss/moss-image animated with varied camera scripts: dolly_push, zoom_in, zoom_out, pan_left, pan_right, tilt_up, tilt_down) with 1-2 code-rendered shots ("visuals_chart", "visuals_diagram", or "visuals_table").`;
+            : `IMAGE-ONLY BUDGET MODE: STRICTLY NEVER use "ai_video". Blend "ai_image" (microsoft/mai-image-2.7-flash animated with varied camera scripts: dolly_push, zoom_in, zoom_out, pan_left, pan_right, tilt_up, tilt_down) with 1-2 code-rendered shots ("visuals_chart", "visuals_diagram", or "visuals_table").`;
 
     const systemPrompt = `You are Polli-Video-Director (Screenwriter + Cinematographer + Motion Designer). Return ONLY valid JSON:
 {
@@ -489,10 +489,11 @@ async function planProduction(
   }]
 }
 Rules:
-- Plan exactly ${opts.shotCount} cohesive shots (Hook -> Mechanism/Evidence -> Payoff).
+- Plan exactly ${opts.shotCount} cohesive shots (Hook -> Mechanism/Proof -> Payoff/CTA) with unified lighting, lens, and color continuity in styleBible.
 - ${engineGuidance}
 - Vary camera motion on consecutive ai_image shots; set visuals_* motion to "static".
-- Inline data.values only for visuals_chart; concise labels for visuals_diagram.`;
+- For ai_image visualPrompt: describe foreground subject, camera angle, lighting contrast, and composition cleanly; avoid tiny illegible paragraph text.
+- For visuals_diagram: use crisp high-contrast Mermaid (<=5 nodes, short 2-3 word labels, bright fill/stroke styling if dark theme). Inline data.values only for visuals_chart.`;
 
     const { data, modelUsed } = await callChatJson<ProductionPlan>(
         pollinations,
@@ -1007,9 +1008,9 @@ async function runVisualQa(
         [
             {
                 role: "system",
-                content: `You are a strict Video QA Vision Critic (Code2Video-style). Return ONLY JSON:
-{"pass":true|false,"score":1-10,"summary":"1-2 sentences","findings":[{"shotIndex":0,"severity":"high|medium|low","issue":"defect","fixAction":"switch_to_contain|adjust_exposure|regenerate_image|reduce_transition|none","newPrompt":"optional","brightnessDelta":0.05,"contrastDelta":1.06}]}
-Flag pass=false if any frame is dark/underexposed, blank, clipped, or mismatched.`,
+                content: `You are a senior Video QA Vision Critic powered by GPT-6.1 Terra. Inspect the contact sheet grid (left-to-right, top-to-bottom; ignore empty trailing grid cells). Evaluate 6 criteria: (1) prompt & script alignment, (2) exposure & contrast legibility, (3) framing & edge clipping, (4) visual continuity across shots, (5) garbled text or visual artifacts, (6) diagram/chart readability. Return ONLY JSON:
+{"pass":true|false,"score":1-10,"summary":"1-2 concise sentences","findings":[{"shotIndex":0,"severity":"high|medium|low","issue":"specific defect","fixAction":"switch_to_contain|adjust_exposure|regenerate_image|reduce_transition|none","newPrompt":"improved prompt if regenerate_image","brightnessDelta":0.06,"contrastDelta":1.08}]}
+Flag pass=false ONLY for real defects (blank/black shot, unreadable faint diagram, clipped text/edges, severe artifact, or off-topic visual); intentional dark-mode UI with legible elements passes.`,
             },
             {
                 role: "user",
@@ -1039,9 +1040,9 @@ Flag pass=false if any frame is dark/underexposed, blank, clipped, or mismatched
 
 function buildHelpMarkdown(): string {
     return [
-        "# Polli-Video-Director v2.4",
+        "# Polli-Video-Director v3.0",
         "",
-        "Turns any prompt into a finished, narrated, visually-verified MP4 using **GPT-6 Luna**, **MAI Image 2.7 Flash**, **Microsoft MAI Voice 2.1 Flash**, `visuals` MCP charts/diagrams, and fast 24fps FFmpeg code compositing.",
+        "Turns any prompt into a finished, narrated, visually-verified MP4 using **GPT-6.1 Terra**, **MAI Image 2.7 Flash**, **Microsoft MAI Voice 2.1 Flash**, `visuals` MCP charts/diagrams, and fast 24fps FFmpeg code compositing.",
         "",
         "### Modes",
         "- **Image-Only Budget Mode (Default — `--image-only` / `--low-budget`)**: **ZERO generative video models** (~$0.015/video on quest credit). Animates `microsoft/mai-image-2.7-flash` stills with eased FFmpeg camera scripts + animated timeline bar.",
@@ -1116,8 +1117,8 @@ export default async function agent({ request, pollinations, mcp }: AgentContext
             `## Polli-Video-Director — ${opts.dryRun ? "Dry-Run Blueprint" : "Production Run"}\n\n**Prompt:** ${opts.cleanPrompt}\n**Mode:** ${modeLabel} · **Aspect:** ${opts.aspect} · **Voice:** \`${opts.voice}\` (${opts.ttsModel})${opts.includeMusic ? " · **Music:** enabled (paid)" : ""}\n\n`,
         );
 
-        // STAGE 1: Shot Planner (GPT-6 Luna)
-        log("Stage 1: Planning multi-shot script with GPT-6 Luna...");
+        // STAGE 1: Shot Planner (GPT-6.1 Terra)
+        log("Stage 1: Planning multi-shot script with GPT-6.1 Terra...");
         const { plan, modelUsed: plannerModel } = await planProduction(pollinations, opts, usageTotals, request.signal);
         costs.push({ stage: "Planning", resource: `chat:${plannerModel}`, tier: "quest", estimatedUsd: 0.0003, note: `Planned ${plan.shots.length} shots` });
         log(`Planned "${plan.title}" (${plan.shots.length} shots) via ${plannerModel}.`);
@@ -1186,7 +1187,7 @@ export default async function agent({ request, pollinations, mcp }: AgentContext
         const cut1Probe = await probeDurationSec(mcp, cut.videoUrl, costs, "cut-v1.mp4", request.signal);
         log(`Cut v1 rendered: ${cut.videoUrl} (${cut1Probe.durationSec.toFixed(2)}s).`);
 
-        // STAGE 4: Vision QA & Self-Healing Loop (GPT-6 Luna Vision)
+        // STAGE 4: Vision QA & Self-Healing Loop (GPT-6.1 Terra Vision)
         log("Stage 4: Extracting QA contact sheet and running Vision Critic...");
         let contactSheetUrl = await extractContactSheet(mcp, cut.videoUrl, assets.length, cut1Probe.durationSec, costs, request.signal);
         const { review: qa1, modelUsed: visionModel } = await runVisualQa(pollinations, contactSheetUrl, plan, cut1Probe, comp.totalDurationSec, usageTotals, request.signal);

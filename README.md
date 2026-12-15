@@ -1,5 +1,8 @@
 <div align="center">
 
+> **Live Web Studio (BYOP):** https://polli-video-director.pollinations.app — official Pollinations-themed studio with `Connect with Pollinations`, animated Bee Production Theater, and native in-browser MP4 playback (`studio/index.html`).
+
+
 # Polli-Video-Director
 
 **Turn any prompt into a narrated, code-composited, visually self-healed MP4 — built from unchanged open-source skills.**
@@ -22,9 +25,9 @@
 Most AI video agents either stitch static slides together without checking the result, or burn expensive video-generation credits on every single shot. **Polli-Video-Director** takes a **CodeAct ("video as code")** approach:
 
 - **Low-Budget Mode by Default (`~$0.015–$0.025/video`):** Zero paid video models required. Generates sharp keyframes with **`openmoss/moss-image`** + data visuals via **`visuals` MCP** + voiceover via **`microsoft/mai-voice-2.1-flash`**, then animates stills using **2× supersampled, cosine-eased FFmpeg camera scripts** (`dolly_push`, `pan_left`, `pan_right`, `tilt_up`, `tilt_down`, `zoom_out`), cinematic `unsharp` + `vignette` grading, and a font-free animated timeline progress bar.
-- **Zero-Cost `--dry-run` · `--heavy-edit` (`computer` MCP heavy-edit compositor) Cost Preview:** Plans the full storyboard with **`openai/gpt-6-luna`** and outputs an exact cost estimate (`$0.0003` spent) before rendering a single image or audio file.
+- **Zero-Cost `--dry-run` · `--heavy-edit` (`computer` MCP heavy-edit compositor) Cost Preview:** Plans the full storyboard with **`openai/gpt-6.1-terra`** and outputs an exact cost estimate (`$0.0003` spent) before rendering a single image or audio file.
 - **Opt-In Cinematic AI Video Mode (`--mode=video` / `--with-video`):** Routes the hero shot to **`minimax/minimax-h3`** (5s with stereo audio) and secondary motion shot to **`alibaba/wan-2.2-fast`** (5s, `$0.05`), with automatic fallback to script-animated MOSS images if a paid call fails.
-- **Closed-Loop Visual QA & Self-Healing:** Never ships Cut v1 blind. Extracts a multi-shot contact sheet, runs `signalstats` YAVG luminance + duration-drift telemetry + **`openai/gpt-6-luna` Vision Critic**, automatically patches exposure/crop/transitions, re-renders Cut v2, and runs **Pass-2 verification**.
+- **Closed-Loop Visual QA & Self-Healing:** Never ships Cut v1 blind. Extracts a multi-shot contact sheet, runs `signalstats` YAVG luminance + duration-drift telemetry + **`openai/gpt-6.1-terra` Vision Critic**, automatically patches exposure/crop/transitions, re-renders Cut v2, and runs **Pass-2 verification**.
 - **Built for Real Pollinations Constraints:** Automatically bypasses `ffmpeg` MCP's 1,024-char arg cap via `computer` MCP + `-filter_complex_script`, bypasses the 16-call `mcp.tools()` ceiling, stays `11.6 KiB` under the 64 KiB Worker limit, and uses `adelay` + `amix` so audio never drifts across `xfade` cuts.
 
 ---
@@ -33,7 +36,7 @@ Most AI video agents either stitch static slides together without checking the r
 
 | Role | Default — Low-Budget Mode (Quest-Credit) | Automatic Fallback | Optional Paid Extra (`--with-video` / `--music`) |
 |---|---|---|---|
-| **Director LLM & Vision QA** | **`openai/gpt-6-luna`** (vision-capable) | `openai/gpt-6.1-terra` → `z-ai/glm-5.3-flash` | — |
+| **Director LLM & Vision QA** | **`openai/gpt-6.1-terra`** (vision-capable) | `openai/gpt-6.1-terra` → `z-ai/glm-5.3-flash` | — |
 | **Keyframe Images** | **`openmoss/moss-image`** (`$0.004/img`) | `black-forest-labs/flux.1-schnell` (`$0.002`) | `black-forest-labs/flux.1.1-pro` |
 | **Motion Engine** | **Eased FFmpeg Camera Scripts** (`$0`) | — | **`minimax/minimax-h3`** (hero) + **`alibaba/wan-2.2-fast`** (`$0.05`) |
 | **Charts, Diagrams & Tables** | Hosted `visuals` MCP / local SVG (`cairosvg`) | `openmoss/moss-image` (`cover` + motion) | — |
@@ -48,7 +51,7 @@ Most AI video agents either stitch static slides together without checking the r
 |---|---|---|---|
 | **Visual Engines** | AI stills | AI stills + basic FFmpeg | **`openmoss/moss-image`** + **code-rendered charts/diagrams/tables** + **scripted camera animation** + **optional `minimax/minimax-h3` & `alibaba/wan-2.2-fast` clips** |
 | **Code Compositor** | None | Basic concat | Generated **`.ffmpeg` filtergraphs** (2× supersampled eased `zoompan`, `unsharp`+`vignette`, animated progress bar, burned captions locally + `.srt` sidecar, frame-locked `adelay` audio, `loudnorm`) |
-| **Visual QA Self-Healing** | None | None | Contact sheet + `signalstats` YAVG + **`openai/gpt-6-luna` Vision Critic** → auto-patch & re-render → **Pass-2 verification** |
+| **Visual QA Self-Healing** | None | None | Contact sheet + `signalstats` YAVG + **`openai/gpt-6.1-terra` Vision Critic** → auto-patch & re-render → **Pass-2 verification** |
 | **Unchanged Open-Source Skills** | None | None | **4 unchanged upstream skills** (`polli`, `hyperframes`, `ffmpeg-skill`, `manim-composer`) with MIT / Apache-2.0 licenses & SHA-256 verification |
 | **Budget Guardrails** | Fixed | Fixed | **Low-Budget default** + **`--dry-run` estimator** + itemized per-stage cost ledger |
 | **Dual Packaging** | Hosted only | Local only | **Both** `npx skills add` bundle **and** hosted `agent.ts` code agent |
@@ -62,7 +65,7 @@ flowchart LR
   U["User Prompt"] --> P["1. Shot Planner<br/>(openai/gpt-6-luna)<br/>optional --dry-run stop"]
   P --> A["2. Parallel Asset Gen<br/>openmoss/moss-image + visuals + mai-voice-2.1-flash<br/>(+ optional minimax-h3 / wan-2.2-fast)"]
   A --> C["3. Code Compositor<br/>computer (.ffmpeg + .srt) + ffmpeg MCP<br/>(Eased Camera Scripts + adelay Sync + Progress Bar)"]
-  C --> Q["4. Visual QA Critic<br/>Contact Sheet + YAVG + GPT-6 Luna Vision"]
+  C --> Q["4. Visual QA Critic<br/>Contact Sheet + YAVG + GPT-6.1 Terra Vision"]
   Q -->|"Defect -> patch & re-render + Pass-2 Verify"| C
   Q -->|"QA Pass"| D["5. Delivery Report<br/>MP4 + SRT + Code + Itemized Cost Ledger"]
 ```
@@ -120,7 +123,7 @@ npm test
 npm run demo:dns:offline
 npm run demo:mars:offline
 
-# Live Low-Budget Mode (quest-credit: GPT-6 Luna + MOSS Image + MAI Voice + eased scripts)
+# Live Low-Budget Mode (quest-credit: GPT-6.1 Terra + MOSS Image + MAI Voice + eased scripts)
 export POLLINATIONS_API_KEY="sk_..."
 node skills/polli-video-director/scripts/director.mjs examples/prompt-1-dns-explainer/storyboard.json --low-budget --out build/dns-live
 

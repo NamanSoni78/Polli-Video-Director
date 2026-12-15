@@ -282,7 +282,7 @@ test("returns help markdown cleanly for greeting queries without spending tools"
     assert.equal(res.status, 200);
     const json = await res.json();
     assert.equal(json.status, "completed");
-    assert.match(json.output[0].content[0].text, /GPT-6 Luna/);
+    assert.match(json.output[0].content[0].text, /GPT-6\.1 Terra/);
     assert.match(json.output[0].content[0].text, /MAI Image 2\.7 Flash/);
     assert.match(json.output[0].content[0].text, /Image-Only Budget Mode/);
     assert.equal(rt.mcpCalls.length, 0);
@@ -310,7 +310,7 @@ test("low-budget default uses GPT-6 Luna, MOSS Image, MAI Voice, eased scripts, 
     const text = json.output[0].content[0].text;
 
     // Verify exact requested model stack
-    assert.equal(rt.chatCalls[0].body.model, "openai/gpt-6-luna");
+    assert.equal(rt.chatCalls[0].body.model, "openai/gpt-6.1-terra");
     const imgCalls = rt.mcpCalls.filter((c) => c.tool === "generateImage");
     assert.ok(imgCalls.length >= 2);
     assert.ok(imgCalls.every((c) => c.args.model === "microsoft/mai-image-2.7-flash"));

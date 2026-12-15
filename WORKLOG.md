@@ -34,3 +34,9 @@
 - Probed Azure Myceli (`microsoft/mai-image-2.7-flash`) directly and fixed `HTTP 400` dimension errors by mapping `16:9` -> `1360x768` and `9:16` -> `768x1360` (`>= 768px` and multiples of `16px`).
 - Improved dark-mode diagram framing (`0.95x` canvas) and Vision QA rubric to prevent false-positive Cut v2 re-renders.
 - **Verification**: All **12/12 unit tests** pass (`npm test`), `agent.ts` is `62,121` bytes (`< 65,536`).
+
+## 2026-12-15 — v3.0 GPT-6.1 Terra Upgrade & Official Pollinations Studio (`polli-video-director.pollinations.app`)
+- Upgraded primary planner & 6-point Vision QA Critic in `agent.ts` and `director.mjs` to `openai/gpt-6.1-terra` (fallbacks `openai/gpt-6-luna` → `z-ai/glm-5.3-flash`), with enhanced cinematography continuity rules and high-contrast diagram/chart guidance.
+- Built `studio/index.html` matching Pollinations.ai's official visual system (`Fraunces` + `Inter` + `JetBrains Mono`, Warm Obsidian Dark / Warm Stone Light toggle, honey-gold `#f2c14e` accents), official `<polli-connect>` BYOP (zero manual `sk_` input), 3 custom `microsoft/mai-image-2.7-flash` Bee Director WebP illustrations (`35–38 KB` each), animated Bee Production Theater (floating pollen canvas, fluttering mini-bee SVG, scrolling filmstrip sprockets, 4-stage live stepper), and Blob-backed native MP4 playback bypassing `media.pollinations.ai`'s `sandbox` CSP.
+- Deployed live to `https://polli-video-director.pollinations.app` via `PUT /account/sites/polli-video-director` (200 OK).
+- **Verification**: All **12/12 unit tests** pass (`npm test`), `agent.ts` is `62,940` bytes (`< 65,536`).
