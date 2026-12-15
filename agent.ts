@@ -107,7 +107,7 @@ return{messages,latestUser:u[u.length - 1]??"",previousUser:u.length>=2?u[u.leng
 function stripTags(raw:string):{text:string;prefs:Record<string,any>;designSpec:string}{
 const prefs:Record<string,any>={};
 let designSpec="";
-let text=raw.replace(/\n*\[Design Spec:\s*([\s\S]*?)\]\s*/gi,(_m,inner:string)=>{designSpec=inner.trim();return "";});
+let text=raw.replace(/\n*<<DESIGN_SPEC>>([\s\S]*?)<<\/DESIGN_SPEC>>\s*/gi,(_m,inner:string)=>{designSpec=inner.trim();return "";}).replace(/\n*\[Design Spec:\s*([\s\S]*?)\]\s*/gi,(_m,inner:string)=>{if(!designSpec)designSpec=inner.trim();return "";});
 text=text.replace(/\n*\[Studio Preferences:\s*([^\]]+)\]\s*$/i,(_m,inner:string)=>{
 for(const p of inner.split(/[,\s]+/)){const [k,v]=p.split("=");if(k&&v)prefs[k.trim().toLowerCase()]=v.trim();}
 return "";
@@ -142,7 +142,7 @@ return c.length>0&&c.length<=110&&(
 /^(video|mp4|download) (link|url)\??$/i.test(c)
 );
 };
-const isHelpQuery=(t:string)=>!t||/^(help|hi|hello|hey|yo|sup|what can you do|how do you work|capabilities)\??$/i.test(t.trim());
+const isHelpQuery=(t:string)=>!t||/^(help|flags|commands|what can you do|how do you work|capabilities)\??$/i.test(t.trim());
 function parseOptions(raw:string,prefs:Record<string,any>={},designSpec=""):DirOpts{
 let text=raw;
 let mode:DirectorMode=prefs.mode==="dynamic"?"dynamic":prefs.mode==="video"?"video":prefs.mode==="hybrid"?"hybrid":"image-only";
@@ -413,7 +413,7 @@ narration:s.narration||`Scene ${i + 1} exploring ${opts.cleanPrompt}.`,
 caption:s.caption||s.narration||s.title||`Shot ${i + 1}`,
 visualPrompt:s.visualPrompt,chartSpec:s.chartSpec,mermaidSource:s.mermaidSource,tableData:s.tableData,
 motion:s.motion||(isVis?"static":motions[i % motions.length]),
-transition:s.transition||"fade",
+transition:(["fade","dissolve","wipeleft","wiperight","slideright","slideleft","smoothleft","smoothright","circleopen","zoomin","cut"].includes(s.transition)?s.transition:"fade") as TransStyle,
 fitMode:opts.qaDrill&&isVis?"cover":isVis?"contain":"cover",
 brightness:opts.qaDrill&&i===0?-0.35:0,contrast:1.0,
 durationSec:typeof s.durationSec==="number"&&s.durationSec>=1.5&&s.durationSec<=18?Number(s.durationSec.toFixed(2)):undefined,
@@ -520,10 +520,10 @@ neon_box:`Style: Default,DejaVu Sans,${baseFs},&H00FFFFFF,&H000000FF,&H00181613,
 minimal_lower:`Style: Default,DejaVu Sans,${baseFs - 2},&H00EAE5DC,&H000000FF,&H00181613,&H50000000,0,0,0,0,100,100,0.5,0,1,1.5,0,${align},56,56,34,1`,
 karaoke_gold:`Style: Default,DejaVu Sans,${baseFs + 2},&H006BD6FF,&H000000FF,&H0012100E,&H88000000,-1,0,0,0,100,100,0,0,1,3,1.5,${align},48,48,44,1`,
 };
-const header=`[Script Info]\nScriptType: v4.00+\nPlayResX: ${w}\nPlayResY: ${h}\n\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n${styles[plan.subStyle] || styles.youtube_bold}\n\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text`;
+const header=`[Script Info]\nScriptType: v4.00+\nPlayResX: ${w}\nPlayResY: ${h}\nWrapStyle: 2\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n${styles[plan.subStyle] || styles.youtube_bold}\n\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text`;
 const events=assets.map((a,i)=>{
 const st=starts[i] + 0.1,en=Math.min(totalDur - 0.05,starts[i] + durs[i] - 0.15);
-const txt=(a.shot.caption||a.shot.narration).replace(/\r?\n/g,"\\N");
+const maxC=plan.aspect==="9:16"?22:36,words=(a.shot.caption||a.shot.narration).replace(/[{}]/g,"").replace(/\s+/g," ").trim().split(" ");const lns:string[]=[];let cur="";for(const wd of words){if((cur+" "+wd).trim().length>maxC&&cur){lns.push(cur);cur=wd;}else cur=(cur+" "+wd).trim();}if(cur)lns.push(cur);const txt=lns.slice(0,2).join("\\N");
 return `Dialogue: 0,${fmtAss(st)},${fmtAss(Math.max(st + 0.4, en))},Default,,0,0,0,,{\\fad(120,120)}${txt}`;
 });
 return `${header}\n${events.join("\n")}\n`;
@@ -567,7 +567,7 @@ for(let i=1;i<assets.length;i++){
 const tr=assets[i].shot.transition||"fade";
 const td=tr==="cut"?0.04:Math.min(trDur,shotDurs[i - 1] * 0.28,shotDurs[i] * 0.28);
 const offset=Math.max(0.2,Number((elapsed - td).toFixed(2)));
-xfades.push({idx:i,td,offset,tr:tr==="cut"?"fade":tr});
+const okTr=new Set(["fade","dissolve","wipeleft","wiperight","slideright","slideleft","smoothleft","smoothright","circleopen","zoomin"]);xfades.push({idx:i,td,offset,tr:(tr==="cut"||!okTr.has(tr)?"fade":tr) as TransStyle});
 starts.push(offset);mids.push(Number((offset + shotDurs[i] * 0.5).toFixed(2)));
 elapsed=offset + shotDurs[i];
 }
@@ -659,7 +659,7 @@ if(ass)fMap["subtitles.ass"]=ass;
 await wsWrite(mcp,fMap,sig);
 const bash=[
 "set -e","command -v ffmpeg >/dev/null 2>&1 || exit 42","cd /workspace/polli-director",
-`node -e 'const fs=require("fs");const s=JSON.parse(fs.readFileSync("sources.json","utf8"));(async()=>{for(let i=0;i<s.length;i++){const r=await fetch(s[i]);fs.writeFileSync("in_"+i,Buffer.from(await r.arrayBuffer()));}})()'`,
+`node -e 'const fs=require("fs");const s=JSON.parse(fs.readFileSync("sources.json","utf8"));Promise.all(s.map(async(u,i)=>{for(let a=0;a<2;a++){const r=await fetch(u);if(r.ok){fs.writeFileSync("in_"+i,Buffer.from(await r.arrayBuffer()));return;}}throw new Error("Fetch failed: "+u);})).catch(e=>{console.error(e);process.exit(1);})'`,
 `INPUTS=""; for i in $(seq 0 ${sources.length - 1}); do INPUTS="$INPUTS -i in_$i"; done`,
 `ffmpeg -y $INPUTS -filter_complex_script filtergraph.txt -map "[vout]" -map "[aout]" -c:v libx264 -preset veryfast -crf 22 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart heavy_cut.mp4`,
 "assets publish /workspace/polli-director/heavy_cut.mp4",
@@ -752,19 +752,23 @@ return usage;
 const costs:CostEntry[]=[],logs:string[]=[];
 const log=(m:string)=>logs.push(`[${new Date().toISOString().slice(11, 19)}] ${m}`);
 const modeLabel=opts.mode==="dynamic"?"Dynamic Mode (AI Chooses MAI Image 2.7 Flash vs AI Video Shot-by-Shot)":opts.mode==="video"?`AI Video (${opts.videoModel === "auto" ? "minimax-h3 + wan-2.2-fast" : opts.videoModel})`:"Image-Only Budget Mode (Zero Video Models — MAI Image 2.7 Flash + 11 Camera Scripts)";
-emit(`## Polli-Video-Director — ${opts.dryRun ? "Dry-Run Blueprint" : "Production Run"}\n\n**Prompt:** ${opts.cleanPrompt}\n**Mode:** ${modeLabel} · **Aspect:** ${opts.aspect} · **Voice:** \`${opts.voice}\`${opts.subStyle !== "none" ? ` · **Subtitles:** \`${opts.subStyle}\` (${opts.subPos}/${opts.subSize})`:""}${opts.hasMusic?" · **Music:** enabled":""}\n\n`);
+emit(`## Polli-Video-Director — ${opts.dryRun ? "Dry-Run Blueprint" : "Production Run"}\n\n**Brief:** ${opts.cleanPrompt.length>180?opts.cleanPrompt.slice(0,177)+"...":opts.cleanPrompt}\n**Mode:** ${modeLabel} · **Aspect:** ${opts.aspect} · **Voice:** \`${opts.voice}\`${opts.subStyle !== "none" ? ` · **Subtitles:** \`${opts.subStyle}\` (${opts.subPos}/${opts.subSize})`:""}${opts.hasMusic?" · **Music:** enabled":""}\n\n`);
 if (opts.resQ) {
 const rq = opts.resQ === "auto" ? opts.cleanPrompt.slice(0, 120) : opts.resQ;
-log(`[EXA] Searching live web for:${rq}`); emit(`>[EXA] Researching live web:"${rq}"...\n`);
+log(`[EXA] Searching live web for:${rq}`); emit(`> [EXA] Researching live web: "${rq}"...\n`);
 resCtx = `${resCtx}\n${await exaSearch(mcp,rq,costs,sig)}`.trim();
 }
 log("Stage 1: Planning multi-shot script with GPT-6.1 Terra...");
-const chapters = opts.tgtDur > 45 ? Math.min(6, Math.max(2, Math.ceil(opts.tgtDur / 60))) : 1;
+const chapters = opts.tgtDur >= 90 ? Math.min(6, Math.max(2, Math.ceil(opts.tgtDur / 60))) : 1;
 let plan:ProdPlan, plannerModel: string;
 if (chapters > 1) {
-const sm = `[SUBAGENT] Long-form target(${opts.tgtDur}s,max 30m):spawning ${chapters}parallel GPT-6.1 Terra chapter sub-directors...`;
-log(sm); emit(`>${sm}\n\n`);
-const cps = await Promise.all(Array.from({ length: chapters }, (_, ci) => planProd(pollinations, { ...opts, shotCount: Math.max(2, Math.min(10, Math.ceil(opts.shotCount / chapters))), cleanPrompt: `${opts.cleanPrompt}\n[Chapter ${ci + 1}/${chapters}of ${opts.tgtDur}s film — Act ${ci + 1}]` }, [resCtx, subBrief].filter(Boolean).join("\n\n"), usage, sig)));
+const sm = `[SUBAGENT] Long-form target (${opts.tgtDur}s, max 30m): spawning ${chapters} parallel GPT-6.1 Terra chapter sub-directors...`;
+log(sm); emit(`> ${sm}\n\n`);
+const cps = await Promise.all(Array.from({ length: chapters }, (_, ci) => {
+const pA = Math.round((ci / chapters) * 100), pB = Math.round(((ci + 1) / chapters) * 100);
+const act = ci === 0 ? "ACT 1 ONLY (0%-50% Opening & Setup — NO ending/outro)" : ci === chapters - 1 ? "FINAL ACT ONLY (Climax & Outro — DO NOT repeat opening/intro)" : `MIDDLE ACT ${ci + 1}/${chapters} (${pA}%-${pB}% ONLY — NO intro/outro repeat)`;
+return planProd(pollinations, { ...opts, shotCount: Math.max(2, Math.min(8, Math.ceil(opts.shotCount / chapters))), cleanPrompt: `${opts.cleanPrompt}\n[STRICT SEGMENT ${ci + 1}/${chapters}: ${act}]` }, [resCtx, subBrief].filter(Boolean).join("\n\n"), usage, sig);
+}));
 plannerModel = cps[0].modelUsed;
 plan = { ...cps[0].plan, shots: cps.flatMap((c) => c.plan.shots).slice(0, 60).map((s, idx) => ({ ...s, id: idx + 1 })) };
 log(`[SUBAGENT] Merged ${chapters}chapter sub-directors into ${plan.shots.length}shots.`);
@@ -774,7 +778,7 @@ plan = s.plan; plannerModel = s.modelUsed;
 }
 costs.push({stage:"Planning",resource:`chat:${plannerModel}`, tier:"quest",usd: 0.0003 });
 log(`Planned "${plan.title}"(${plan.shots.length}shots)via ${plannerModel}.`);
-emit(`### 1. Shot Plan:*${plan.title}*\n${plan.shots.map((s)=>`- **Shot ${s.id}** (\`${s.engine}\`, \`${s.motion}\` → \`${s.transition}\`): ${s.title}`).join("\n")}\n\n`);
+emit(`### 1. Shot Plan: *${plan.title}*\n${plan.shots.map((s)=>`- **Shot ${s.id}** (\`${s.engine}\`, \`${s.motion}\` → \`${s.transition}\`): ${s.title}`).join("\n")}\n\n`);
 if (opts.dryRun) {
 const estQ = 0.0003 + plan.shots.length * 0.0004 + plan.shots.filter((s) => s.engine === "ai_image").length * 0.005 + 0.002;
 const estP = (opts.mode === "video" ? plan.shots.filter((s) => s.engine === "ai_video").reduce((sum, s) => sum + pickVidModel(s, opts).costUsd, 0) : 0) + (opts.hasMusic ? Math.min(30, plan.shots.length * 6) * 0.0025 : 0);
@@ -782,16 +786,25 @@ emit([`### 2. Dry-Run Cost Estimate(No Media Rendered Yet)`, `|Tier|Estimated Fu
 return usage;
 }
 log("Stage 2: Generating visuals & MAI Voice narration in parallel...");
-emit(`>Stage 2:Generating ${plan.shots.length}visuals(${opts.imageModel})&MAI Voice narration in parallel...\n`);
-const assetsP = Promise.all(plan.shots.map(async (shot): Promise<ShotAsset> => {
+emit(`> Stage 2: Generating ${plan.shots.length} visuals (${opts.imageModel}) & MAI Voice narration (batched)...\n`);
+const assetsP = (async () => {
+const out: ShotAsset[] = [];
+for (let bi = 0; bi < plan.shots.length; bi += 3) {
+const batch = plan.shots.slice(bi, bi + 3);
+const done = await Promise.all(batch.map(async (shot): Promise<ShotAsset> => {
 const [vis, aud, pip] = await Promise.all([
 genShotVis(mcp, shot, plan, opts, costs, sig),
 genNarr(mcp, shot, opts, costs, sig),
-shot.pipPrompt ? genImage(mcp, `${shot.pipPrompt}. ${plan.styleBible}`, "16:9", opts, `Shot ${shot.id}PiP`, costs, sig).then((x) => x.url).catch(() => undefined) : Promise.resolve(undefined),
+shot.pipPrompt ? genImage(mcp, `${shot.pipPrompt}. ${plan.styleBible}`, "16:9", opts, `Shot ${shot.id} PiP`, costs, sig).then((x) => x.url).catch(() => undefined) : Promise.resolve(undefined),
 ]);
-const ap = await probeDur(mcp, aud, costs, `shot-${shot.id}-audio`, sig);
+const ap = await probeDur(mcp, aud, costs, `shot-${shot.id}-audio`, sig).catch(() => ({ durationSec: shot.durationSec || 4.5 }));
 return { shot, visualUrl: vis.url, pipUrl: pip, audioUrl: aud, audDur: ap.durationSec, isVideo: vis.isVideo, modelUsed: vis.modelUsed };
 }));
+out.push(...done);
+emit(`> [STAGE 2] Ready: ${out.length}/${plan.shots.length} shots (visual + voice locked)\n`);
+}
+return out;
+})();
 const musicP: Promise<string | null> = opts.hasMusic
 ? mcp("pollinations", "generateAudio", { text: plan.musicPrompt || "subtle cinematic underscore", model: opts.musicModel, duration: Math.min(30, plan.shots.length * 6), instrumental: true }, sig)
 .then((r) => { const d = Math.min(30, plan.shots.length * 6); costs.push({stage:"Music",resource:`pollinations:${opts.musicModel}`, tier:"paid",usd: Number((d * 0.0025).toFixed(4)) }); return mcpUrl(r); })
@@ -804,13 +817,13 @@ const totalInputs = assets.reduce((c, a) => c + 2 + (a.pipUrl ? 1 : 0), 0);
 const musicIdx = musicUrl ? totalInputs : null;
 const burnAss = plan.subStyle !== "none";
 let comp = buildFg(assets, plan, musicIdx, td, burnAss);
-const s3 = `Stage 3:Compositing Cut v1(${comp.totalDurationSec}s @ ${FPS}fps,${comp.filtergraph.length}chars,heavy-edit=${opts.heavyMode}${burnAss?`, ASS=${plan.subStyle}`:""})...`;
-log(s3); emit(`>${s3}\n`);
+const s3 = `Stage 3: Compositing Cut v1 (${comp.totalDurationSec}s @ ${FPS}fps, heavy-edit=${opts.heavyMode}${burnAss?`, ASS=${plan.subStyle}`:""})...`;
+log(s3); emit(`> ${s3}\n`);
 const cut = await renderCut(mcp, assets, musicUrl, comp.filtergraph, comp.srt, comp.ass, costs, "Cut v1", sig, opts);
 const p1 = await probeDur(mcp, cut.videoUrl, costs, "cut-v1.mp4", sig);
 log(`Cut v1 rendered via ${cut.usedComp?"computer:bash":"ffmpeg:runFfmpeg"}:${cut.videoUrl}(${p1.durationSec.toFixed(2)}s).`);
 log("Stage 4: Running GPT-6.1 Terra 6-point Vision QA...");
-emit(`>Stage 4:Running GPT-6.1 Terra 6-point Vision QA inspection...\n\n`);
+emit(`> Stage 4: Running GPT-6.1 Terra 6-point Vision QA inspection...\n\n`);
 let sheetUrl = await extractSheet(mcp, cut.videoUrl, assets.length, p1.durationSec, costs, sig);
 const { review: qa1, modelUsed: vm } = await runQa(pollinations, sheetUrl, plan, p1, comp.totalDurationSec, usage, sig);
 costs.push({stage:"Visual QA",resource:`vision:${vm}`, tier:"quest",usd: 0.0004 });
@@ -894,7 +907,7 @@ resp.usage={input_tokens:u.input,output_tokens:u.output,total_tokens:u.input + u
 emitEv("response.output_text.done",{...idx,text:part.text,logprobs:[]});
 emitEv("response.content_part.done",{...idx,part});emitEv("response.output_item.done",{output_index:0,item:msg});
 emitEv("response.completed",{response:resp});ctrl.enqueue(enc.encode("data: [DONE]\n\n"));
-}catch(e){emitEv("error",{message:e instanceof Error?e.message:"Director run failed"});}
+}catch(e){const em=e instanceof Error?e.message:"Director run failed";emitEv("response.output_text.delta",{...idx,delta:`\n\n> [AGENT:ERROR] ${em}\n`,logprobs:[]});emitEv("error",{message:em});}
 finally{ctrl.close();}
 },
 });
