@@ -3,1356 +3,716 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Polli-Video-Director — Pollinations Studio</title>
-  <meta name="description" content="Direct narrated, visually verified videos on Pollinations using GPT-6.1 Terra, MAI Image 2.7 Flash, MAI Voice, and FFmpeg." />
-  <link rel="icon" href="assets/bee-editing.webp" type="image/webp" />
+  <title>Polli-Video-Director — Pixel Film Studio</title>
+  <meta name="description" content="AI-native pixel-editorial film studio powered by Pollinations: GPT-6.1 Terra, MAI Image 2.7 Flash, MAI Voice, Auto Heavy Computer MCP, and Parallel Chapter Subagents up to 30 minutes." />
+  <link rel="icon" href="assets/pixel-bee-editor.webp" type="image/webp" />
 
-  <!-- Pollinations Official Typography: Fraunces (display serif), Inter (UI), JetBrains Mono (timecodes/code) -->
+  <!-- Pollinations Pixel-Editorial Typography: Silkscreen (pixel UI), Fraunces (editorial), Inter (body), JetBrains Mono (timecodes) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
 
   <!-- Official Pollinations Pay (BYOP) Drop-in Web Component -->
   <script defer src="https://cdn.jsdelivr.net/npm/@pollinations/ui@0.1.0-alpha.54/dist/connect.js"></script>
 
   <style>
     /* =========================================================================
-       POLLINATIONS.AI DESIGN SYSTEM TOKENS (Warm Obsidian Dark + Warm Stone Light)
+       POLLINATIONS PIXEL-EDITORIAL DESIGN TOKENS
        ========================================================================= */
     :root, [data-theme="dark"] {
-      --bg-app: #141311;
-      --bg-surface: #1b1916;
-      --bg-elevated: #23201c;
-      --bg-subtle: #2b2722;
-      --border: #302c26;
-      --border-strong: #433d34;
-      --text-primary: #f5f2eb;
-      --text-secondary: #b9b1a3;
-      --text-muted: #7f786b;
+      --bg-app: #11100e;
+      --bg-panel: #181613;
+      --bg-card: #211e1a;
+      --bg-hover: #2a2620;
+      --border: #342f28;
+      --border-hi: #4b4439;
+      --pixel-shadow: #070605;
+      --text: #f5f2eb;
+      --text-2: #bdb4a5;
+      --text-3: #80786b;
       --honey: #f2c14e;
-      --honey-hover: #f7cf6d;
+      --honey-hi: #ffd66b;
       --honey-dim: rgba(242, 193, 78, 0.14);
-      --honey-border: rgba(242, 193, 78, 0.34);
-      --honey-ink: #17140e;
-      --sage: #6ec89b;
-      --sage-dim: rgba(110, 200, 155, 0.13);
-      --rose: #f07575;
-      --rose-dim: rgba(240, 117, 117, 0.13);
-      --shadow-card: 0 12px 40px -16px rgba(0, 0, 0, 0.65);
-      --dot-grid: rgba(242, 193, 78, 0.055);
+      --honey-ink: #14110b;
+      --mint: #6be0a6;
+      --mint-dim: rgba(107, 224, 166, 0.13);
+      --sky: #6bc4f5;
+      --sky-dim: rgba(107, 196, 245, 0.13);
+      --rose: #f27979;
+      --rose-dim: rgba(242, 121, 121, 0.14);
+      --grid-dot: rgba(242, 193, 78, 0.06);
     }
 
     [data-theme="light"] {
-      --bg-app: #ece8df;
-      --bg-surface: #f7f4ee;
-      --bg-elevated: #ffffff;
-      --bg-subtle: #e5dfd3;
-      --border: #d8d0c1;
-      --border-strong: #bfb5a3;
-      --text-primary: #1a1815;
-      --text-secondary: #534d43;
-      --text-muted: #82796a;
-      --honey: #d99b18;
-      --honey-hover: #c58a10;
-      --honey-dim: rgba(217, 155, 24, 0.13);
-      --honey-border: rgba(217, 155, 24, 0.38);
-      --honey-ink: #1a150a;
-      --sage: #1e8756;
-      --sage-dim: rgba(30, 135, 86, 0.12);
-      --rose: #c93b3b;
-      --rose-dim: rgba(201, 59, 59, 0.11);
-      --shadow-card: 0 12px 32px -18px rgba(26, 24, 21, 0.18);
-      --dot-grid: rgba(26, 24, 21, 0.05);
+      --bg-app: #e9e4d9;
+      --bg-panel: #f5f1e8;
+      --bg-card: #ffffff;
+      --bg-hover: #ebe5d8;
+      --border: #cfc6b5;
+      --border-hi: #a99e8a;
+      --pixel-shadow: #bfb6a4;
+      --text: #171512;
+      --text-2: #4f483d;
+      --text-3: #7d7465;
+      --honey: #d89614;
+      --honey-hi: #e8a725;
+      --honey-dim: rgba(216, 150, 20, 0.14);
+      --honey-ink: #171208;
+      --mint: #16804d;
+      --mint-dim: rgba(22, 128, 77, 0.12);
+      --sky: #1672a8;
+      --sky-dim: rgba(22, 114, 168, 0.12);
+      --rose: #c43636;
+      --rose-dim: rgba(196, 54, 54, 0.12);
+      --grid-dot: rgba(23, 21, 18, 0.06);
     }
 
-    * {
-      box-sizing: border-box;
-      scrollbar-width: thin;
-      scrollbar-color: var(--border-strong) transparent;
-    }
-
+    * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--border-hi) transparent; }
     html, body {
-      margin: 0;
-      padding: 0;
-      height: 100%;
-      background: var(--bg-app);
-      color: var(--text-primary);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      background: var(--bg-app); color: var(--text);
+      font-family: 'Inter', -apple-system, sans-serif;
       -webkit-font-smoothing: antialiased;
-      overflow: hidden;
     }
-
     body {
-      background-image: radial-gradient(var(--dot-grid) 1px, transparent 1px);
-      background-size: 22px 22px;
+      background-image: radial-gradient(var(--grid-dot) 1.5px, transparent 1.5px);
+      background-size: 16px 16px;
     }
 
-    .font-display { font-family: 'Fraunces', Georgia, serif; }
-    .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .px-font { font-family: 'Silkscreen', monospace; letter-spacing: 0.01em; }
+    .serif { font-family: 'Fraunces', Georgia, serif; }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .pixel-art { image-rendering: pixelated; }
+
+    /* Crisp Pixel Button / Card Utilities */
+    .px-box {
+      border: 2px solid var(--border);
+      background: var(--bg-card);
+      box-shadow: 3px 3px 0 var(--pixel-shadow);
+      border-radius: 4px;
+    }
+    .px-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      height: 32px; padding: 0 10px;
+      border: 2px solid var(--border-hi);
+      background: var(--bg-card);
+      color: var(--text);
+      font-size: 0.74rem; font-weight: 600;
+      border-radius: 4px; cursor: pointer;
+      box-shadow: 2px 2px 0 var(--pixel-shadow);
+      transition: transform 0.1s, border-color 0.12s, background 0.12s;
+    }
+    .px-btn:hover { border-color: var(--honey); background: var(--bg-hover); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--pixel-shadow); }
+    .px-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--pixel-shadow); }
+    .px-btn.honey {
+      background: var(--honey); color: var(--honey-ink); border-color: var(--honey-hi);
+      font-family: 'Silkscreen', monospace; font-size: 0.72rem;
+    }
+    .px-btn.honey:hover { background: var(--honey-hi); }
+    .px-btn.active { border-color: var(--honey); background: var(--honey-dim); color: var(--honey); }
+    .px-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 
     /* =========================================================================
-       LAYOUT SHELL
+       HIGH-CONTRAST BYOP CONNECT FRAME (NEVER BLENDS INTO DARK MODE!)
        ========================================================================= */
-    .app-shell {
-      display: flex;
-      flex-direction: column;
-      height: 100dvh;
-      max-width: 1440px;
-      margin: 0 auto;
+    .connect-frame {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: #f5f2eb;
+      color: #141311;
+      border: 2px solid var(--honey);
+      box-shadow: 3px 3px 0 var(--honey);
+      color-scheme: light;
+    }
+    .connect-frame polli-connect {
+      color: #141311;
+      --polli-color-text: #141311;
+      --polli-color-bg: #f5f2eb;
     }
 
-    /* Top Header */
+    /* =========================================================================
+       WORKSTATION SHELL (TOP BAR + 3-PANE UTOPAI-CLASS STUDIO)
+       ========================================================================= */
+    .shell { display: flex; flex-direction: column; height: 100dvh; }
+
     .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 12px 20px;
-      background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
-      backdrop-filter: blur(14px);
-      border-bottom: 1px solid var(--border);
-      z-index: 20;
-      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 14px;
+      background: var(--bg-panel);
+      border-bottom: 2px solid var(--border);
+      flex-shrink: 0; z-index: 30;
     }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
+    .brand-cluster { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-avatar {
+      width: 36px; height: 36px; border: 2px solid var(--honey); border-radius: 4px;
+      overflow: hidden; box-shadow: 2px 2px 0 var(--pixel-shadow); flex-shrink: 0;
     }
+    .brand-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-    .brand-mark {
-      width: 38px;
-      height: 38px;
-      border-radius: 12px;
-      overflow: hidden;
-      border: 1.5px solid var(--honey-border);
-      background: var(--bg-elevated);
-      flex-shrink: 0;
-      box-shadow: 0 0 20px -4px rgba(242, 193, 78, 0.35);
-      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    .proj-title-input {
+      background: transparent; border: 1px solid transparent; color: var(--text);
+      font-family: 'Silkscreen', monospace; font-size: 0.85rem; font-weight: 700;
+      padding: 2px 5px; border-radius: 3px; width: 210px; outline: none;
     }
-    .brand-mark:hover { transform: rotate(-4deg) scale(1.05); }
-    .brand-mark img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .proj-title-input:hover, .proj-title-input:focus { border-color: var(--honey); background: var(--bg-card); }
 
-    .brand-title {
-      font-family: 'Fraunces', Georgia, serif;
-      font-weight: 600;
-      font-size: 1.05rem;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      white-space: nowrap;
+    .view-tabs { display: flex; align-items: center; gap: 4px; background: var(--bg-app); padding: 3px; border: 2px solid var(--border); border-radius: 4px; }
+    .view-tab {
+      padding: 4px 10px; border: none; background: transparent; color: var(--text-3);
+      font-family: 'Silkscreen', monospace; font-size: 0.66rem; cursor: pointer; border-radius: 2px;
     }
+    .view-tab.active { background: var(--honey); color: var(--honey-ink); }
 
-    .brand-sub {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.7rem;
-      color: var(--text-muted);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
+    .top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
 
-    .pill-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 999px;
-      background: var(--honey);
-      display: inline-block;
-    }
-
-    .topbar-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-
-    .icon-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      height: 34px;
-      padding: 0 11px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--bg-elevated);
-      color: var(--text-secondary);
-      font-size: 0.78rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.16s ease;
-    }
-    .icon-btn:hover {
-      border-color: var(--border-strong);
-      color: var(--text-primary);
-      background: var(--bg-subtle);
-    }
-
-    /* Main Workspace Grid */
-    .workspace {
+    /* 3-Pane Studio Grid */
+    .studio-grid {
       display: grid;
-      grid-template-columns: 300px minmax(0, 1fr);
-      flex: 1;
-      min-height: 0;
-      overflow: hidden;
+      grid-template-columns: 276px minmax(0, 1fr) 360px;
+      flex: 1; min-height: 0; overflow: hidden;
     }
 
-    /* Left Studio Controls Rail */
-    .rail {
-      background: var(--bg-surface);
-      border-right: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-      overflow: hidden;
+    .pane {
+      display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+      background: var(--bg-panel);
     }
+    .pane-left { border-right: 2px solid var(--border); }
+    .pane-center { background: var(--bg-app); }
+    .pane-right { border-left: 2px solid var(--border); }
 
-    .rail-scroll {
-      flex: 1;
-      overflow-y: auto;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
+    .pane-head {
+      padding: 9px 12px; border-bottom: 2px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      font-family: 'Silkscreen', monospace; font-size: 0.68rem; color: var(--text-2);
+      flex-shrink: 0; background: var(--bg-panel);
     }
+    .pane-scroll { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 14px; }
 
-    .rail-section-label {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.68rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--text-muted);
-      margin-bottom: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+    /* Left Pane Controls */
+    .sec-tag {
+      font-family: 'Silkscreen', monospace; font-size: 0.62rem; color: var(--text-3);
+      margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;
     }
+    .seg-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .seg-btn {
+      padding: 6px 4px; border: 2px solid var(--border); background: var(--bg-card);
+      color: var(--text-2); font-size: 0.68rem; font-weight: 600; border-radius: 3px; cursor: pointer;
+      text-align: center; transition: all 0.12s;
+    }
+    .seg-btn:hover { border-color: var(--border-hi); color: var(--text); }
+    .seg-btn.active { border-color: var(--honey); background: var(--honey-dim); color: var(--honey); }
 
-    .mode-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 7px;
+    .dur-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .ctrl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .ctrl label { display: block; font-size: 0.69rem; color: var(--text-3); margin-bottom: 4px; font-weight: 600; }
+    .ctrl select {
+      width: 100%; height: 30px; padding: 0 7px;
+      border: 2px solid var(--border); background: var(--bg-card); color: var(--text);
+      font-size: 0.73rem; border-radius: 3px; outline: none;
     }
+    .ctrl select:focus { border-color: var(--honey); }
 
-    .mode-card {
-      text-align: left;
-      padding: 9px 10px;
-      border-radius: 11px;
-      border: 1px solid var(--border);
-      background: var(--bg-elevated);
-      cursor: pointer;
-      transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    /* Shot Bin Cards */
+    .shot-bin-card {
+      padding: 8px 9px; border: 2px solid var(--border); background: var(--bg-card);
+      border-radius: 4px; cursor: pointer; transition: all 0.14s;
     }
-    .mode-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
-    .mode-card.active {
-      border-color: var(--honey);
-      background: var(--honey-dim);
-      box-shadow: inset 0 0 0 1px var(--honey-border);
-    }
-    .mode-card .mc-title {
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--text-primary);
-      display: block;
-    }
-    .mode-card .mc-meta {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.66rem;
-      color: var(--text-muted);
-      margin-top: 2px;
-      display: block;
-    }
-    .mode-card.active .mc-meta { color: var(--honey); }
-
-    .field-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    .field label {
-      display: block;
-      font-size: 0.72rem;
-      color: var(--text-secondary);
-      margin-bottom: 5px;
-      font-weight: 500;
-    }
-
-    .field select, .field input[type="text"] {
-      width: 100%;
-      height: 34px;
-      padding: 0 9px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: var(--bg-elevated);
-      color: var(--text-primary);
-      font-size: 0.77rem;
-      font-family: inherit;
-      outline: none;
-      transition: border-color 0.15s;
-    }
-    .field select:focus, .field input[type="text"]:focus {
-      border-color: var(--honey);
-    }
-
-    .brief-btn {
-      width: 100%;
-      text-align: left;
-      padding: 10px 11px;
-      border-radius: 11px;
-      border: 1px solid var(--border);
-      background: var(--bg-elevated);
-      cursor: pointer;
-      transition: all 0.18s ease;
-    }
-    .brief-btn:hover {
-      border-color: var(--honey-border);
-      background: var(--bg-subtle);
-      transform: translateX(2px);
-    }
-    .brief-btn .b-title {
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--text-primary);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .brief-btn .b-sub {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.66rem;
-      color: var(--text-muted);
-      margin-top: 3px;
-    }
-
-    .rail-footer {
-      padding: 11px 16px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 0.72rem;
-      color: var(--text-muted);
-    }
-    .rail-footer a {
-      color: var(--text-secondary);
-      text-decoration: none;
-      transition: color 0.15s;
-    }
-    .rail-footer a:hover { color: var(--honey); }
-
-    /* Main Stage & Feed */
-    .stage-col {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-      min-height: 0;
-      position: relative;
-    }
-
-    .feed {
-      flex: 1;
-      overflow-y: auto;
-      padding: 24px 24px 32px;
-      scroll-behavior: smooth;
-    }
-
-    .feed-inner {
-      max-width: 860px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
+    .shot-bin-card:hover { border-color: var(--honey); transform: translateX(2px); }
+    .shot-bin-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .shot-badge {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.62rem;
+      padding: 1px 5px; border-radius: 2px; background: var(--honey-dim); color: var(--honey);
+      border: 1px solid var(--honey);
     }
 
     /* =========================================================================
-       EMPTY HERO STATE
+       CENTER STAGE: MONITOR + HUMANISTIC PIXEL-BEE FLOOR + NLE TIMELINE
        ========================================================================= */
-    .hero-empty {
-      margin: 28px auto 12px;
-      text-align: center;
-      max-width: 640px;
-      animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    .monitor-wrap {
+      flex: 1; min-height: 0; padding: 14px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto;
     }
 
-    .hero-medallion {
-      width: 118px;
-      height: 118px;
-      margin: 0 auto 20px;
-      position: relative;
+    .monitor-screen {
+      position: relative; width: 100%; min-height: 320px;
+      border: 2px solid var(--border-hi); background: #0c0b09;
+      box-shadow: 5px 5px 0 var(--pixel-shadow); border-radius: 4px;
+      overflow: hidden; display: flex; flex-direction: column;
     }
 
-    .hero-medallion-ring {
-      position: absolute;
-      inset: -7px;
-      border-radius: 34px;
-      border: 1px dashed var(--honey-border);
-      animation: spinSlow 28s linear infinite;
+    /* Live Humanistic Pixel-Bee Studio Floor */
+    .bee-floor-grid {
+      display: grid; grid-template-columns: 230px minmax(0, 1fr);
+      flex: 1; min-height: 310px; position: relative;
     }
 
-    .hero-medallion-img {
-      width: 100%;
-      height: 100%;
-      border-radius: 28px;
-      overflow: hidden;
-      border: 2px solid var(--honey-border);
-      box-shadow: 0 20px 50px -18px rgba(242, 193, 78, 0.42);
-      animation: floatGentle 4.8s ease-in-out infinite;
+    .bee-portrait-box {
+      position: relative; border-right: 2px solid var(--border); background: #0e0d0b; overflow: hidden;
     }
-    .hero-medallion-img img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
+    .bee-portrait-box img {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+      opacity: 0; transform: scale(1.04); transition: opacity 0.55s ease, transform 4s ease-out;
+    }
+    .bee-portrait-box img.active { opacity: 1; transform: scale(1); }
+
+    .bee-portrait-tag {
+      position: absolute; left: 8px; bottom: 8px; right: 8px;
+      padding: 5px 8px; background: rgba(14, 13, 11, 0.88);
+      border: 2px solid var(--honey); border-radius: 3px;
+      font-family: 'Silkscreen', monospace; font-size: 0.62rem; color: var(--honey);
+      display: flex; align-items: center; justify-content: space-between;
     }
 
-    .hero-title {
-      font-family: 'Fraunces', Georgia, serif;
-      font-size: clamp(1.7rem, 3vw, 2.3rem);
-      font-weight: 600;
-      letter-spacing: -0.025em;
-      line-height: 1.12;
-      margin: 0 0 10px;
+    .floor-canvas-wrap {
+      position: relative; display: flex; flex-direction: column; background: #100f0d;
+    }
+    #studioCanvas {
+      width: 100%; height: 225px; display: block; image-rendering: pixelated;
     }
 
-    .hero-sub {
-      color: var(--text-secondary);
-      font-size: 0.92rem;
-      line-height: 1.55;
-      margin: 0 auto 22px;
-      max-width: 500px;
+    .floor-telemetry {
+      padding: 10px 14px; border-top: 2px solid var(--border);
+      background: var(--bg-panel); display: flex; flex-direction: column; gap: 8px;
+    }
+    .tele-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .worker-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .worker-pill {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.65rem;
+      padding: 2px 7px; border: 1px solid var(--border-hi); border-radius: 3px;
+      background: var(--bg-card); color: var(--text-2);
+    }
+    .worker-pill.hot { border-color: var(--honey); color: var(--honey); background: var(--honey-dim); }
+    .worker-pill.sub { border-color: var(--sky); color: var(--sky); background: var(--sky-dim); }
+
+    /* Cinema Video Player inside Monitor */
+    .cinema-stage video {
+      width: 100%; max-height: 380px; background: #000; display: block;
+    }
+    .cinema-controls {
+      padding: 9px 12px; border-top: 2px solid var(--border); background: var(--bg-panel);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
     }
 
-    .starter-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
-      text-align: left;
+    /* Idle Studio Welcome inside Monitor */
+    .idle-stage {
+      display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 18px;
+      padding: 20px; align-items: center; flex: 1;
+      background: linear-gradient(135deg, #161411, #0f0e0c);
     }
-
-    .starter-card {
-      padding: 13px 14px;
-      border-radius: 14px;
-      border: 1px solid var(--border);
-      background: var(--bg-surface);
-      cursor: pointer;
-      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    .idle-art {
+      width: 210px; height: 210px; border: 2px solid var(--honey); border-radius: 4px;
+      overflow: hidden; box-shadow: 4px 4px 0 var(--pixel-shadow);
+      animation: floatPx 4s ease-in-out infinite;
     }
-    .starter-card:hover {
-      border-color: var(--honey);
-      transform: translateY(-3px);
-      box-shadow: var(--shadow-card);
+    .idle-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .template-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+    .tpl-card {
+      padding: 9px; border: 2px solid var(--border); background: var(--bg-card);
+      border-radius: 4px; cursor: pointer; text-align: left; transition: all 0.14s;
     }
-    .starter-tag {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.66rem;
-      color: var(--honey);
-      margin-bottom: 5px;
-      display: block;
-    }
-    .starter-name {
-      font-size: 0.84rem;
-      font-weight: 600;
-      color: var(--text-primary);
-      margin-bottom: 3px;
-    }
-    .starter-desc {
-      font-size: 0.74rem;
-      color: var(--text-muted);
-      line-height: 1.4;
-    }
+    .tpl-card:hover { border-color: var(--honey); transform: translateY(-2px); }
 
     /* =========================================================================
-       LIVE BEE PRODUCTION THEATER (THE STAR WAITING EXPERIENCE!)
+       BOTTOM MULTI-TRACK NLE TIMELINE (UTOPAI-STYLE)
        ========================================================================= */
-    .theater-card {
-      border-radius: 20px;
-      border: 1px solid var(--honey-border);
-      background: linear-gradient(165deg, color-mix(in srgb, var(--bg-surface) 96%, var(--honey) 4%), var(--bg-surface));
-      box-shadow: var(--shadow-card), 0 0 42px -18px rgba(242, 193, 78, 0.3);
-      overflow: hidden;
-      position: relative;
-      animation: fadeUp 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+    .timeline-dock {
+      height: 162px; flex-shrink: 0; border-top: 2px solid var(--border);
+      background: var(--bg-panel); display: flex; flex-direction: column;
     }
-
-    .theater-top {
-      display: grid;
-      grid-template-columns: 200px minmax(0, 1fr);
-      gap: 20px;
-      padding: 20px;
-      align-items: center;
-      position: relative;
-      z-index: 2;
-    }
-
-    .bee-stage-frame {
-      position: relative;
-      width: 200px;
-      height: 200px;
-      border-radius: 18px;
-      overflow: hidden;
-      border: 1.5px solid var(--honey-border);
-      background: #100f0d;
-      box-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.65);
-    }
-
-    .bee-stage-frame img {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      opacity: 0;
-      transform: scale(1.06);
-      transition: opacity 0.65s ease, transform 5s ease-out;
-    }
-    .bee-stage-frame img.active {
-      opacity: 1;
-      transform: scale(1.0);
-    }
-
-    /* Animated orbiting mini-bee badge */
-    .flying-bee-orbit {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      width: 32px;
-      height: 32px;
-      border-radius: 999px;
-      background: rgba(20, 19, 17, 0.78);
-      backdrop-filter: blur(6px);
-      border: 1px solid var(--honey-border);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 4;
-      animation: bobBee 2.2s ease-in-out infinite;
-    }
-
-    .bee-wing-l { transform-origin: 12px 11px; animation: flutterL 0.18s ease-in-out infinite alternate; }
-    .bee-wing-r { transform-origin: 14px 11px; animation: flutterR 0.18s ease-in-out infinite alternate; }
-
-    .theater-info {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      min-width: 0;
-    }
-
-    .theater-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .live-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: var(--honey-dim);
-      border: 1px solid var(--honey-border);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.7rem;
-      font-weight: 600;
-      color: var(--honey);
-    }
-
-    .live-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 999px;
-      background: var(--honey);
-      animation: pulseDot 1.3s ease-in-out infinite;
-    }
-
-    .timecode {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--text-primary);
-      letter-spacing: 0.04em;
-    }
-
-    .theater-headline {
-      font-family: 'Fraunces', Georgia, serif;
-      font-size: 1.25rem;
-      font-weight: 600;
-      margin: 0;
-      line-height: 1.2;
-    }
-
-    .theater-caption {
-      font-size: 0.82rem;
-      color: var(--text-secondary);
-      margin: -8px 0 0;
-      min-height: 1.25em;
-    }
-
-    /* 4-Stage Stepper */
-    .stage-stepper {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 8px;
-    }
-
-    .step-pill {
-      padding: 8px 10px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--bg-elevated);
-      transition: all 0.25s ease;
-    }
-    .step-pill.active {
-      border-color: var(--honey);
-      background: var(--honey-dim);
-    }
-    .step-pill.done {
-      border-color: color-mix(in srgb, var(--sage) 45%, transparent);
-      background: var(--sage-dim);
-    }
-    .step-num {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.63rem;
-      color: var(--text-muted);
-      display: block;
-    }
-    .step-pill.active .step-num { color: var(--honey); }
-    .step-pill.done .step-num { color: var(--sage); }
-    .step-name {
-      font-size: 0.74rem;
-      font-weight: 600;
-      color: var(--text-primary);
-      margin-top: 2px;
-      display: block;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    /* Animated Filmstrip Sprocket Bar */
-    .filmstrip-track {
-      height: 22px;
-      background: #100f0d;
-      border-top: 1px solid var(--border);
-      position: relative;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-    }
-
-    .filmstrip-sprockets {
-      position: absolute;
-      inset: 0;
-      background-image: repeating-linear-gradient(
-        90deg,
-        transparent 0px,
-        transparent 14px,
-        rgba(242, 193, 78, 0.22) 14px,
-        rgba(242, 193, 78, 0.22) 24px
-      );
-      background-size: 48px 8px;
-      background-position: 0 center;
-      background-repeat: repeat-x;
-      animation: filmScroll 1.2s linear infinite;
-    }
-
-    .filmstrip-progress {
-      position: absolute;
-      left: 0;
-      top: 0;
-      bottom: 0;
-      background: linear-gradient(90deg, rgba(242, 193, 78, 0.16), rgba(242, 193, 78, 0.55));
-      transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .pollen-canvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 1;
-      opacity: 0.65;
-    }
-
-    .stop-btn {
-      padding: 5px 11px;
-      border-radius: 8px;
-      border: 1px solid color-mix(in srgb, var(--rose) 45%, transparent);
-      background: var(--rose-dim);
-      color: var(--rose);
-      font-size: 0.74rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: opacity 0.15s;
-    }
-    .stop-btn:hover { opacity: 0.85; }
-
-    /* =========================================================================
-       MESSAGE CARDS & CINEMA VIDEO PLAYER
-       ========================================================================= */
-    .msg-user {
-      align-self: flex-end;
-      max-width: 80%;
-      padding: 13px 16px;
-      border-radius: 16px 16px 4px 16px;
-      border: 1px solid var(--border);
-      background: var(--bg-elevated);
-      font-size: 0.88rem;
-      line-height: 1.55;
-      animation: fadeUp 0.25s ease both;
-    }
-
-    .msg-user-meta {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 5px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.66rem;
-      color: var(--text-muted);
-    }
-
-    .msg-director {
-      border-radius: 18px;
-      border: 1px solid var(--border);
-      background: var(--bg-surface);
-      box-shadow: var(--shadow-card);
-      overflow: hidden;
-      animation: fadeUp 0.3s ease both;
-    }
-
-    .msg-director-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 11px 16px;
-      border-bottom: 1px solid var(--border);
-      background: color-mix(in srgb, var(--bg-elevated) 60%, transparent);
-    }
-
-    .msg-director-body {
-      padding: 16px 18px;
-    }
-
-    /* Native Cinema Player */
-    .cinema-box {
-      border-radius: 14px;
-      border: 1px solid var(--honey-border);
-      background: #0b0a09;
-      overflow: hidden;
-      margin-bottom: 16px;
-    }
-
-    .cinema-video-wrap {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      background: #080706;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .cinema-video-wrap video {
-      width: 100%;
-      height: 100%;
-      display: block;
-      background: #000;
-    }
-
-    .cinema-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      padding: 10px 14px;
-      background: var(--bg-elevated);
-      border-top: 1px solid var(--border);
-    }
-
-    .btn-honey {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 7px 14px;
-      border-radius: 9px;
-      border: none;
-      background: var(--honey);
-      color: var(--honey-ink);
-      font-size: 0.78rem;
-      font-weight: 700;
-      text-decoration: none;
-      cursor: pointer;
-      transition: all 0.16s ease;
-    }
-    .btn-honey:hover { background: var(--honey-hover); transform: translateY(-1px); }
-
-    .btn-ghost {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 11px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: transparent;
-      color: var(--text-secondary);
-      font-size: 0.76rem;
-      font-weight: 500;
-      text-decoration: none;
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-    .btn-ghost:hover { border-color: var(--border-strong); color: var(--text-primary); background: var(--bg-subtle); }
-
-    .qa-sheet-thumb {
-      margin-top: 12px;
-      border-radius: 12px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-      cursor: zoom-in;
-      background: #0d0c0a;
-    }
-    .qa-sheet-thumb img {
-      width: 100%;
-      max-height: 260px;
-      object-fit: contain;
-      display: block;
-      transition: transform 0.3s ease;
-    }
-    .qa-sheet-thumb:hover img { transform: scale(1.015); }
-
-    /* Markdown Typography */
-    .md { font-size: 0.87rem; line-height: 1.62; color: var(--text-secondary); }
-    .md h1, .md h2, .md h3 {
-      font-family: 'Fraunces', Georgia, serif;
-      color: var(--text-primary);
-      margin: 14px 0 6px;
-      line-height: 1.25;
-    }
-    .md h1 { font-size: 1.25rem; }
-    .md h2 { font-size: 1.08rem; border-bottom: 1px solid var(--border); padding-bottom: 5px; }
-    .md h3 { font-size: 0.95rem; color: var(--honey); font-family: 'Inter', sans-serif; font-weight: 600; }
-    .md p { margin: 6px 0; }
-    .md strong { color: var(--text-primary); font-weight: 600; }
-    .md ul, .md ol { padding-left: 20px; margin: 6px 0; }
-    .md li { margin: 3px 0; }
-    .md a { color: var(--honey); text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
-    .md blockquote {
-      margin: 10px 0;
-      padding: 8px 12px;
-      border-left: 3px solid var(--honey);
-      background: var(--honey-dim);
-      border-radius: 0 8px 8px 0;
-      color: var(--text-primary);
-      font-size: 0.82rem;
-    }
-    .md code.inline {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.82em;
-      padding: 1px 5px;
-      border-radius: 5px;
-      background: var(--bg-elevated);
-      border: 1px solid var(--border);
-      color: var(--honey);
-    }
-    .md pre {
-      margin: 10px 0;
-      padding: 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
+    .tl-ruler {
+      height: 24px; padding: 0 12px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.66rem; color: var(--text-3);
       background: var(--bg-app);
-      overflow-x: auto;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.74rem;
-      line-height: 1.5;
-      color: var(--text-primary);
     }
-    .md table {
-      width: 100%;
-      border-collapse: collapse;
-      margin: 10px 0;
-      font-size: 0.76rem;
-      font-family: 'JetBrains Mono', monospace;
+    .tl-tracks { flex: 1; overflow-x: auto; overflow-y: hidden; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
+    .tl-row { display: flex; align-items: center; gap: 8px; height: 34px; }
+    .tl-label {
+      width: 64px; flex-shrink: 0; font-family: 'Silkscreen', monospace; font-size: 0.6rem;
+      color: var(--text-3); text-align: right;
     }
-    .md th, .md td {
-      padding: 6px 9px;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
+    .tl-lane {
+      flex: 1; height: 100%; background: var(--bg-app); border: 1px solid var(--border);
+      border-radius: 3px; display: flex; align-items: center; gap: 4px; padding: 3px; overflow: hidden;
     }
-    .md th { color: var(--text-muted); font-weight: 500; }
+    .tl-clip {
+      height: 100%; border-radius: 2px; padding: 0 7px;
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.64rem;
+      overflow: hidden; white-space: nowrap; cursor: pointer;
+      border: 1.5px solid var(--honey); background: var(--honey-dim); color: var(--text);
+      transition: filter 0.15s;
+    }
+    .tl-clip:hover { filter: brightness(1.18); }
+    .tl-clip.diagram { border-color: var(--sky); background: var(--sky-dim); }
+    .tl-clip.audio { border-color: var(--mint); background: var(--mint-dim); }
 
     /* =========================================================================
-       COMPOSER DOCK
+       RIGHT PANE: LIVE AGENT DIRECTOR CONSOLE
        ========================================================================= */
-    .composer-wrap {
-      padding: 12px 24px 16px;
-      border-top: 1px solid var(--border);
-      background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
-      backdrop-filter: blur(12px);
-      flex-shrink: 0;
+    .chat-feed { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+    .chat-msg {
+      padding: 10px 12px; border: 2px solid var(--border); border-radius: 4px;
+      background: var(--bg-card); font-size: 0.8rem; line-height: 1.52;
+    }
+    .chat-msg.user { border-color: var(--border-hi); background: var(--bg-hover); }
+    .chat-msg.err { border-color: var(--rose); color: var(--rose); }
+    .chat-meta {
+      display: flex; align-items: center; justify-content: space-between;
+      font-family: 'Silkscreen', monospace; font-size: 0.6rem; color: var(--text-3);
+      margin-bottom: 5px;
     }
 
-    .composer-inner {
-      max-width: 860px;
-      margin: 0 auto;
+    .md-lite h1, .md-lite h2, .md-lite h3 { font-family: 'Silkscreen', monospace; font-size: 0.74rem; color: var(--honey); margin: 10px 0 4px; }
+    .md-lite p { margin: 4px 0; color: var(--text-2); }
+    .md-lite strong { color: var(--text); }
+    .md-lite a { color: var(--honey); word-break: break-all; }
+    .md-lite pre {
+      background: var(--bg-app); border: 1px solid var(--border); padding: 8px;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; overflow-x: auto; border-radius: 3px;
     }
+    .md-lite table { width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', monospace; font-size: 0.66rem; margin: 6px 0; }
+    .md-lite th, .md-lite td { padding: 4px 6px; border-bottom: 1px solid var(--border); text-align: left; }
 
-    .composer-box {
-      border-radius: 16px;
-      border: 1px solid var(--border-strong);
-      background: var(--bg-elevated);
-      transition: border-color 0.18s, box-shadow 0.18s;
-      overflow: hidden;
+    .quick-chips { display: flex; gap: 5px; flex-wrap: wrap; padding: 6px 12px 0; }
+    .q-chip {
+      padding: 3px 8px; border: 1px solid var(--border-hi); background: var(--bg-card);
+      color: var(--text-2); font-size: 0.68rem; border-radius: 3px; cursor: pointer;
     }
-    .composer-box:focus-within {
-      border-color: var(--honey);
-      box-shadow: 0 0 0 3px var(--honey-dim);
-    }
+    .q-chip:hover { border-color: var(--honey); color: var(--honey); }
 
-    .composer-box textarea {
-      width: 100%;
-      border: none;
-      background: transparent;
-      color: var(--text-primary);
-      font-family: inherit;
-      font-size: 0.9rem;
-      line-height: 1.5;
-      padding: 13px 15px 6px;
-      resize: none;
-      outline: none;
-      max-height: 180px;
+    .composer {
+      padding: 10px 12px 12px; border-top: 2px solid var(--border); background: var(--bg-panel);
     }
-    .composer-box textarea::placeholder { color: var(--text-muted); }
+    .composer textarea {
+      width: 100%; border: 2px solid var(--border-hi); background: var(--bg-app); color: var(--text);
+      border-radius: 4px; padding: 9px 10px; font-family: inherit; font-size: 0.82rem;
+      resize: none; outline: none; max-height: 130px;
+    }
+    .composer textarea:focus { border-color: var(--honey); }
+    .composer-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 7px; gap: 6px; }
 
-    .composer-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 8px 10px 10px 12px;
-    }
-
-    .flag-preview {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.69rem;
-      color: var(--text-muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .attached-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 8px;
-    }
-    .attached-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 9px;
-      border-radius: 8px;
-      background: var(--bg-elevated);
-      border: 1px solid var(--honey-border);
-      font-size: 0.74rem;
-      color: var(--text-primary);
-    }
+    /* Storyboard & Inspect Full Views */
+    .sb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .sb-card { padding: 12px; border: 2px solid var(--border); background: var(--bg-card); border-radius: 4px; box-shadow: 3px 3px 0 var(--pixel-shadow); }
 
     /* Lightbox & Toast */
-    .lightbox {
-      position: fixed;
-      inset: 0;
-      background: rgba(10, 9, 8, 0.92);
-      backdrop-filter: blur(8px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      z-index: 60;
-    }
+    .lightbox { position: fixed; inset: 0; background: rgba(8, 7, 6, 0.92); display: none; align-items: center; justify-content: center; z-index: 80; padding: 20px; }
     .lightbox.open { display: flex; }
-    .lightbox img {
-      max-width: 94vw;
-      max-height: 88vh;
-      border-radius: 14px;
-      border: 1px solid var(--border-strong);
-      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7);
-    }
+    .lightbox img { max-width: 92vw; max-height: 88vh; border: 2px solid var(--honey); border-radius: 4px; }
 
-    .toast-stack {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      z-index: 70;
-      pointer-events: none;
-    }
+    .toasts { position: fixed; bottom: 16px; right: 16px; display: flex; flex-direction: column; gap: 6px; z-index: 90; pointer-events: none; }
     .toast {
-      pointer-events: auto;
-      padding: 10px 14px;
-      border-radius: 11px;
-      border: 1px solid var(--border-strong);
-      background: var(--bg-elevated);
-      color: var(--text-primary);
-      font-size: 0.78rem;
-      box-shadow: var(--shadow-card);
-      animation: fadeUp 0.2s ease both;
+      pointer-events: auto; padding: 8px 12px; border: 2px solid var(--border-hi);
+      background: var(--bg-card); color: var(--text); font-size: 0.75rem;
+      box-shadow: 3px 3px 0 var(--pixel-shadow); border-radius: 4px;
     }
+    .toast.ok { border-color: var(--mint); color: var(--mint); }
     .toast.err { border-color: var(--rose); color: var(--rose); }
-    .toast.ok { border-color: var(--sage); color: var(--sage); }
 
-    /* =========================================================================
-       KEYFRAMES
-       ========================================================================= */
-    @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(10px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes floatGentle {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-6px); }
-    }
-    @keyframes spinSlow {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
-    @keyframes bobBee {
-      0%, 100% { transform: translateY(0) rotate(-3deg); }
-      50% { transform: translateY(-4px) rotate(4deg); }
-    }
-    @keyframes flutterL {
-      from { transform: rotate(-18deg) scaleY(1); }
-      to { transform: rotate(22deg) scaleY(0.75); }
-    }
-    @keyframes flutterR {
-      from { transform: rotate(18deg) scaleY(1); }
-      to { transform: rotate(-22deg) scaleY(0.75); }
-    }
-    @keyframes pulseDot {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.78); }
-    }
-    @keyframes filmScroll {
-      from { background-position: 0 center; }
-      to { background-position: -48px center; }
-    }
+    @keyframes floatPx { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 
-    /* =========================================================================
-       RESPONSIVE
-       ========================================================================= */
-    @media (max-width: 960px) {
-      .workspace { grid-template-columns: 1fr; }
-      .rail {
-        position: fixed;
-        inset: 62px auto 0 0;
-        width: 300px;
-        max-width: 86vw;
-        z-index: 40;
-        transform: translateX(-105%);
-        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-        box-shadow: 16px 0 48px rgba(0, 0, 0, 0.5);
+    @media (max-width: 1120px) {
+      .studio-grid { grid-template-columns: 1fr; }
+      .pane-left, .pane-right { display: none; }
+      .pane-left.mob-open, .pane-right.mob-open {
+        display: flex; position: fixed; inset: 54px 0 0 0; z-index: 50;
       }
-      .rail.open { transform: translateX(0); }
-      .starter-grid { grid-template-columns: 1fr; }
-      .theater-top { grid-template-columns: 1fr; text-align: left; }
-      .bee-stage-frame { width: 100%; height: 190px; }
-      .stage-stepper { grid-template-columns: repeat(2, 1fr); }
+      .bee-floor-grid, .idle-stage { grid-template-columns: 1fr; }
+      .template-row { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-  <div class="app-shell">
-    <!-- ==================== HEADER ==================== -->
+  <div class="shell">
+    <!-- ==================== TOP STUDIO BAR ==================== -->
     <header class="topbar">
-      <div class="brand">
-        <button class="icon-btn" id="menuToggleBtn" style="display:none; padding:0 9px;" onclick="toggleRail()" aria-label="Controls">
-          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-        </button>
-        <div class="brand-mark">
-          <img src="assets/bee-editing.webp" alt="Polli-Video-Director" />
+      <div class="brand-cluster">
+        <div class="brand-avatar">
+          <img src="assets/pixel-bee-editor.webp" class="pixel-art" alt="Polli-Video-Director" />
         </div>
         <div>
-          <div class="brand-title">Polli-Video-Director</div>
-          <div class="brand-sub">
-            <span class="pill-dot"></span>
-            <span>GPT-6.1 Terra · MAI Image 2.7 Flash · MAI Voice</span>
+          <input class="proj-title-input" id="projectTitle" value="POLLI_CUT_01" aria-label="Project title" />
+          <div class="mono" style="font-size:0.64rem; color:var(--text-3); padding-left:5px;">
+            v4.0 · GPT-6.1 Terra · MAI 2.7 Flash · Max 30m
           </div>
+        </div>
+        <div class="view-tabs" role="tablist">
+          <button class="view-tab active" data-view="studio" onclick="setView('studio', this)">STUDIO</button>
+          <button class="view-tab" data-view="storyboard" onclick="setView('storyboard', this)">SHOTS</button>
+          <button class="view-tab" data-view="inspect" onclick="setView('inspect', this)">INSPECT</button>
         </div>
       </div>
 
-      <div class="topbar-actions">
-        <button class="icon-btn" onclick="toggleTheme()" title="Switch light / dark theme" aria-label="Toggle theme">
-          <span id="themeIcon">☀</span>
-        </button>
-        <button class="icon-btn" onclick="exportSession()" title="Export session Markdown">Export</button>
-        <button class="icon-btn" onclick="resetSession()" title="Start new cut">New Cut</button>
-        <!-- Official Pollinations Pay (BYOP) Connect Button — zero sk_ input! -->
-        <polli-connect
-          id="polliConnect"
-          app-key="pk_j305xsSlA379CqjZ"
-          budget="5"
-          expiry="30"
-          permissions="profile,usage"
-          label="Connect with Pollinations"
-        ></polli-connect>
+      <div class="top-right">
+        <button class="px-btn" id="foleyBtn" onclick="toggleFoley()" title="Subtle studio sound effects">SFX: OFF</button>
+        <button class="px-btn" onclick="toggleTheme()" title="Switch light / dark pixel theme"><span id="themeTxt">LIGHT</span></button>
+        <button class="px-btn" onclick="exportSession()">EXPORT</button>
+        <button class="px-btn" onclick="resetSession()">NEW</button>
+        <!-- HIGH-CONTRAST BYOP CONNECT FRAME (ZERO SK_ INPUT, POPS IN DARK MODE!) -->
+        <div class="connect-frame">
+          <polli-connect
+            id="polliConnect"
+            app-key="pk_j305xsSlA379CqjZ"
+            budget="5"
+            expiry="30"
+            permissions="profile,usage"
+            label="Connect with Pollinations"
+          ></polli-connect>
+        </div>
       </div>
     </header>
 
-    <!-- ==================== WORKSPACE ==================== -->
-    <div class="workspace">
-      <!-- Left Studio Rail -->
-      <aside class="rail" id="studioRail">
-        <div class="rail-scroll">
-          <div>
-            <div class="rail-section-label">
-              <span>Production Mode</span>
-              <span id="estCostLabel" style="color:var(--honey);">~$0.015</span>
-            </div>
-            <div class="mode-grid">
-              <button class="mode-card active" data-mode="image-only" onclick="selectMode('image-only', this)">
-                <span class="mc-title">Image-Only</span>
-                <span class="mc-meta">~$0.015 · 0 video</span>
-              </button>
-              <button class="mode-card" data-mode="dry-run" onclick="selectMode('dry-run', this)">
-                <span class="mc-title">Dry-Run Plan</span>
-                <span class="mc-meta">~$0.0003 · fast</span>
-              </button>
-              <button class="mode-card" data-mode="heavy-edit" onclick="selectMode('heavy-edit', this)">
-                <span class="mc-title">Heavy Edit</span>
-                <span class="mc-meta">Computer MCP</span>
-              </button>
-              <button class="mode-card" data-mode="video" onclick="selectMode('video', this)">
-                <span class="mc-title">AI Video</span>
-                <span class="mc-meta">Paid · H3 + Wan</span>
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <div class="rail-section-label"><span>Camera & Audio</span></div>
-            <div class="field-grid">
-              <div class="field">
-                <label for="optAspect">Aspect</label>
-                <select id="optAspect" onchange="updateFlagPreview()">
-                  <option value="16:9">16:9 Wide</option>
-                  <option value="9:16">9:16 Vertical</option>
-                  <option value="1:1">1:1 Square</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="optShots">Shots</label>
-                <select id="optShots" onchange="updateFlagPreview()">
-                  <option value="3">3 shots (~14s)</option>
-                  <option value="4" selected>4 shots (~20s)</option>
-                  <option value="5">5 shots (~26s)</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="optVoice">Voice</label>
-                <select id="optVoice" onchange="updateFlagPreview()">
-                  <option value="harper">Harper (US)</option>
-                  <option value="grant">Grant (US)</option>
-                  <option value="emily">Emily (UK)</option>
-                  <option value="priya">Priya (IN)</option>
-                  <option value="dhruv">Dhruv (IN)</option>
-                  <option value="arjun">Arjun (HI)</option>
-                  <option value="kavya">Kavya (HI)</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="optImageModel">Image Model</label>
-                <select id="optImageModel" onchange="updateFlagPreview()">
-                  <option value="mai">MAI 2.7 Flash</option>
-                  <option value="moss">MOSS Image</option>
-                  <option value="flux">Flux Schnell</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <div class="rail-section-label"><span>Starter Briefs</span></div>
-            <div style="display:flex; flex-direction:column; gap:7px;">
-              <button class="brief-btn" onclick="loadBrief(0)">
-                <div class="b-title"><span>SaaS Product Launch</span><span style="color:var(--honey);font-size:0.7rem;">16:9</span></div>
-                <div class="b-sub">Dark-mode UI, workflow diagram, CTA</div>
-              </button>
-              <button class="brief-btn" onclick="loadBrief(1)">
-                <div class="b-title"><span>Technical Explainer</span><span style="color:var(--honey);font-size:0.7rem;">16:9</span></div>
-                <div class="b-sub">How DNS resolves a domain in 40ms</div>
-              </button>
-              <button class="brief-btn" onclick="loadBrief(2)">
-                <div class="b-title"><span>Vertical Reel Teaser</span><span style="color:var(--honey);font-size:0.7rem;">9:16</span></div>
-                <div class="b-sub">Rainy cyberpunk alley, moody VO</div>
-              </button>
-            </div>
-          </div>
+    <!-- ==================== 3-PANE WORKSTATION ==================== -->
+    <div class="studio-grid">
+      <!-- LEFT PANE: PRODUCTION CONTROLS + LIVE SHOT BIN -->
+      <aside class="pane pane-left" id="leftPane">
+        <div class="pane-head">
+          <span>PRODUCTION SETUP</span>
+          <span class="mono" id="estBadge" style="color:var(--honey);">~$0.015</span>
         </div>
+        <div class="pane-scroll">
+          <!-- Mode -->
+          <div>
+            <div class="sec-tag"><span>ENGINE MODE</span></div>
+            <div class="seg-row">
+              <button class="seg-btn active" data-mode="image-only" onclick="setMode('image-only', this)">Image-Only</button>
+              <button class="seg-btn" data-mode="dry-run" onclick="setMode('dry-run', this)">Dry-Run</button>
+              <button class="seg-btn" data-mode="video" onclick="setMode('video', this)">AI Video</button>
+            </div>
+          </div>
 
-        <div class="rail-footer">
-          <a href="https://github.com/NamanSoni78/Polli-Video-Director" target="_blank" rel="noopener">GitHub</a>
-          <a href="https://pollinations.ai" target="_blank" rel="noopener">pollinations.ai</a>
+          <!-- Target Duration up to 30m -->
+          <div>
+            <div class="sec-tag">
+              <span>TARGET LENGTH</span>
+              <span id="subagentHint" style="color:var(--sky);">1 CHAPTER</span>
+            </div>
+            <div class="dur-row">
+              <button class="seg-btn active" data-dur="15s" onclick="setDuration('15s', this)">15s</button>
+              <button class="seg-btn" data-dur="30s" onclick="setDuration('30s', this)">30s</button>
+              <button class="seg-btn" data-dur="1m" onclick="setDuration('1m', this)">1 min</button>
+              <button class="seg-btn" data-dur="5m" onclick="setDuration('5m', this)">5 min</button>
+              <button class="seg-btn" data-dur="15m" onclick="setDuration('15m', this)">15 min</button>
+              <button class="seg-btn" data-dur="30m" onclick="setDuration('30m', this)">30 min</button>
+            </div>
+          </div>
+
+          <!-- Heavy Computer MCP Toggle (Auto by default — AI decides!) -->
+          <div>
+            <div class="sec-tag">
+              <span>COMPUTER MCP</span>
+              <span style="color:var(--mint);">AI DECIDES</span>
+            </div>
+            <div class="seg-row">
+              <button class="seg-btn active" data-heavy="auto" onclick="setHeavy('auto', this)">Auto</button>
+              <button class="seg-btn" data-heavy="on" onclick="setHeavy('on', this)">Force On</button>
+              <button class="seg-btn" data-heavy="off" onclick="setHeavy('off', this)">Fast Only</button>
+            </div>
+          </div>
+
+          <!-- Camera & Audio -->
+          <div class="ctrl-grid">
+            <div class="ctrl">
+              <label for="optAspect">Aspect</label>
+              <select id="optAspect" onchange="syncFlagPreview()">
+                <option value="16:9">16:9 Wide</option>
+                <option value="9:16">9:16 Vertical</option>
+                <option value="1:1">1:1 Square</option>
+              </select>
+            </div>
+            <div class="ctrl">
+              <label for="optVoice">Voice</label>
+              <select id="optVoice" onchange="syncFlagPreview()">
+                <option value="harper">Harper (US)</option>
+                <option value="grant">Grant (US)</option>
+                <option value="emily">Emily (UK)</option>
+                <option value="priya">Priya (IN)</option>
+                <option value="dhruv">Dhruv (IN)</option>
+                <option value="arjun">Arjun (HI)</option>
+                <option value="kavya">Kavya (HI)</option>
+              </select>
+            </div>
+            <div class="ctrl" style="grid-column:span 2;">
+              <label for="optImageModel">Image Model</label>
+              <select id="optImageModel" onchange="syncFlagPreview()">
+                <option value="mai">MAI Image 2.7 Flash (Default)</option>
+                <option value="moss">MOSS Image</option>
+                <option value="flux">Flux Schnell</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Reference Media Bin -->
+          <div>
+            <div class="sec-tag">
+              <span>REFERENCE BIN</span>
+              <button class="q-chip" onclick="document.getElementById('fileInput').click()">+ Upload</button>
+            </div>
+            <input type="file" id="fileInput" accept="image/*,video/*,audio/*" style="display:none;" onchange="uploadRef(event)" />
+            <div id="refBin" class="mono" style="font-size:0.68rem; color:var(--text-3);">No references attached.</div>
+          </div>
+
+          <!-- Live Parsed Shot List -->
+          <div>
+            <div class="sec-tag">
+              <span>SHOT BREAKDOWN</span>
+              <span id="shotCountBadge">0 SHOTS</span>
+            </div>
+            <div id="shotBin" style="display:flex; flex-direction:column; gap:6px;">
+              <div class="mono" style="font-size:0.68rem; color:var(--text-3);">Shots appear here once planned.</div>
+            </div>
+          </div>
         </div>
       </aside>
 
-      <!-- Main Stage & Conversation Feed -->
-      <section class="stage-col">
-        <div class="feed" id="feed">
-          <div class="feed-inner" id="feedInner"></div>
-        </div>
+      <!-- CENTER PANE: SCREENING MONITOR + PIXEL-BEE FLOOR + NLE TIMELINE -->
+      <main class="pane pane-center">
+        <div class="monitor-wrap" id="centerStage"></div>
 
-        <!-- Composer Dock -->
-        <div class="composer-wrap">
-          <div class="composer-inner">
-            <div id="attachedBar" class="attached-bar" style="display:none;"></div>
-            <div class="composer-box">
-              <textarea
-                id="promptInput"
-                rows="2"
-                placeholder="Describe your video — scenes, pacing, tone, or follow-up edits..."
-              ></textarea>
-              <div class="composer-bar">
-                <div style="display:flex; align-items:center; gap:8px; min-width:0;">
-                  <input type="file" id="fileInput" accept="image/*,video/*,audio/*" style="display:none;" onchange="uploadReference(event)" />
-                  <button class="btn-ghost" id="attachBtn" onclick="document.getElementById('fileInput').click()">
-                    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>
-                    <span>Attach</span>
-                  </button>
-                  <span class="flag-preview" id="flagPreview">--image-only --aspect=16:9 --shots=4 --voice=harper</span>
-                </div>
-                <button class="btn-honey" id="sendBtn" onclick="sendPrompt()">
-                  <span>Direct</span>
-                  <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
-                </button>
+        <!-- Multi-Track NLE Timeline Dock -->
+        <div class="timeline-dock">
+          <div class="tl-ruler">
+            <span class="px-font" style="color:var(--honey);">TIMELINE · 24 FPS</span>
+            <span id="tlDuration">00:00:00:00</span>
+            <span id="tlEngineTag">AUTO MCP · IMAGE-ONLY</span>
+          </div>
+          <div class="tl-tracks">
+            <div class="tl-row">
+              <div class="tl-label">V1 CUT</div>
+              <div class="tl-lane" id="tlVideoLane">
+                <span class="mono" style="font-size:0.66rem; color:var(--text-3); padding-left:8px;">Ready for shot plan...</span>
+              </div>
+            </div>
+            <div class="tl-row">
+              <div class="tl-label">A1 VOX</div>
+              <div class="tl-lane" id="tlAudioLane">
+                <span class="mono" style="font-size:0.66rem; color:var(--text-3); padding-left:8px;">44.1 kHz MAI Voice track</span>
+              </div>
+            </div>
+            <div class="tl-row">
+              <div class="tl-label">QA / SUB</div>
+              <div class="tl-lane" id="tlQaLane">
+                <span class="mono" style="font-size:0.66rem; color:var(--text-3); padding-left:8px;">GPT-6.1 Terra 6-point Vision QA + .srt</span>
               </div>
             </div>
           </div>
         </div>
-      </section>
+      </main>
+
+      <!-- RIGHT PANE: LIVE DIRECTOR AGENT CONSOLE -->
+      <aside class="pane pane-right" id="rightPane">
+        <div class="pane-head">
+          <span>DIRECTOR AGENT</span>
+          <span class="mono" id="agentStateTag" style="color:var(--mint);">READY</span>
+        </div>
+        <div class="chat-feed" id="chatFeed"></div>
+        <div class="quick-chips">
+          <button class="q-chip" onclick="quickPrompt('give me video link')">Video Link ($0)</button>
+          <button class="q-chip" onclick="quickPrompt('go')">Go / Render</button>
+          <button class="q-chip" onclick="quickPrompt('Make shot 2 brighter and higher contrast')">Brighten Shot 2</button>
+        </div>
+        <div class="composer">
+          <textarea id="promptInput" rows="3" placeholder="Direct your film — describe scenes, pacing, chapters, or follow-up notes..."></textarea>
+          <div class="composer-foot">
+            <span class="mono" id="flagPreview" style="font-size:0.63rem; color:var(--text-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">--image-only --duration=15s</span>
+            <button class="px-btn honey" id="sendBtn" onclick="sendPrompt()">DIRECT ▶</button>
+          </div>
+        </div>
+      </aside>
     </div>
   </div>
 
-  <!-- Lightbox Modal -->
+  <!-- Lightbox -->
   <div class="lightbox" id="lightbox" onclick="closeLightbox()">
     <img id="lightboxImg" src="" alt="QA Contact Sheet" onclick="event.stopPropagation()" />
   </div>
 
   <!-- Toasts -->
-  <div class="toast-stack" id="toastStack"></div>
+  <div class="toasts" id="toasts"></div>
 
   <script>
     const AGENT_MODEL = 'community/NamanSoni78/polli-video-director';
     const CHAT_ENDPOINT = 'https://gen.pollinations.ai/v1/chat/completions';
-    const STORAGE_MESSAGES = 'pvd_studio_v3_messages';
-    const STORAGE_THEME = 'pvd_studio_v3_theme';
+    const STORE_KEY = 'pvd_studio_v4_state';
 
-    const BRIEFS = [
+    const TEMPLATES = [
       {
+        title: 'PulseFlow SaaS Launch',
+        dur: '15s',
         aspect: '16:9',
-        shots: '4',
-        text: `Produce a fast-paced 16:9 dark-mode SaaS launch video for "PulseFlow AI", an automated video workflow platform.
-Palette: warm honey gold and obsidian.
-Scenes:
-1. Opening hook: "From Script to Final Cut in 60 Seconds."
-2. Workflow diagram showing Script -> Keyframes & Voice -> 24fps Cut -> Vision QA.
-3. Dark-mode editor timeline snapping clips together cleanly.
-4. Branded closing card: "PulseFlow AI — Start Directing."`,
+        tag: '15s · 16:9',
+        prompt: `Create a crisp 15-second 16:9 dark-mode SaaS launch film for "PulseFlow AI".
+Palette: honey gold & obsidian.
+1. Opening kinetic title: "From Script to Final Cut."
+2. Clean workflow diagram: Script -> Keyframes -> Cut -> Vision QA.
+3. Dark-mode editor timeline snapping clips together.
+4. Closing CTA frame: "PulseFlow AI — Start Directing."`,
       },
       {
+        title: 'How DNS Works in 40ms',
+        dur: '30s',
         aspect: '16:9',
-        shots: '4',
-        text: `Explain how DNS resolves a domain name in 40 milliseconds with a clear flow diagram (Browser -> Resolver -> Root -> TLD -> Authoritative) and a cached vs cold latency comparison chart.`,
+        tag: '30s · AUTO MCP',
+        prompt: `Explain how DNS resolves a domain name in 40 milliseconds with a clear Mermaid network flow diagram (Browser -> Resolver -> Root -> TLD -> Authoritative) and a cached vs cold latency bar chart.`,
       },
       {
-        aspect: '9:16',
-        shots: '3',
-        text: `Direct a 9:16 atmospheric neo-noir teaser titled "Monsoon Signal". Rain hitting neon-lit cobblestone in Jaipur at dusk, a lone courier checking a glowing brass compass, closing with a crisp title frame.`,
+        title: 'Solar Sails Mini-Doc',
+        dur: '5m',
+        aspect: '16:9',
+        tag: '5m · SUBAGENTS',
+        prompt: `Direct a 5-minute documentary on interstellar solar sails — Act 1: radiation pressure physics, Act 2: Breakthrough Starshot laser array diagram, Act 3: deep-space voyage toward Alpha Centauri.`,
       },
     ];
 
     const STAGES = [
-      {
-        key: 'planning',
-        num: '01',
-        name: 'Storyboard',
-        headline: 'Sketching the shot list with GPT-6.1 Terra',
-        caption: 'Locking pacing, narration beats, visual continuity, and camera moves.',
-        img: 'assets/bee-storyboard.webp',
-        progress: 22,
-      },
-      {
-        key: 'assets',
-        num: '02',
-        name: 'Frames & Voice',
-        headline: 'Painting keyframes & recording narration',
-        caption: 'Generating MAI Image 2.7 Flash stills, diagrams, and MAI Voice tracks in parallel.',
-        img: 'assets/bee-storyboard.webp',
-        progress: 48,
-      },
-      {
-        key: 'compositing',
-        num: '03',
-        name: '24fps Cut',
-        headline: 'Cutting transitions & locking audio sync',
-        caption: 'Running eased 24fps camera motion, xfade transitions, and 44.1 kHz loudnorm.',
-        img: 'assets/bee-editing.webp',
-        progress: 76,
-      },
-      {
-        key: 'qa',
-        num: '04',
-        name: 'Vision QA',
-        headline: 'Inspecting frames with GPT-6.1 Terra',
-        caption: 'Checking contrast, legibility, and framing — self-healing any defect automatically.',
-        img: 'assets/bee-qa.webp',
-        progress: 93,
-      },
+      { key: 'plan', name: 'SCRIPT', img: 'assets/pixel-bee-storyboard.webp', bubble: 'Sketching shots & continuity...', deskX: 0.16 },
+      { key: 'assets', name: 'FRAMES', img: 'assets/pixel-bee-storyboard.webp', bubble: 'Painting MAI 2.7 Flash stills & voice...', deskX: 0.40 },
+      { key: 'edit', name: 'EDIT', img: 'assets/pixel-bee-editor.webp', bubble: 'Cutting 24fps timeline & 44.1kHz mix...', deskX: 0.65 },
+      { key: 'qa', name: 'QA', img: 'assets/pixel-bee-qa.webp', bubble: 'Inspecting frames with GPT-6.1 Terra...', deskX: 0.86 },
+    ];
+
+    const HUMAN_NOTES = [
+      'Checking pacing between beats...',
+      'Matching honey-gold lighting across shots...',
+      'Balancing narration loudness to -16 LUFS...',
+      'Inspecting diagram legibility under the loupe...',
+      'Locking frame-accurate xfade offsets...',
+      'Brewing fresh studio honey while rendering...',
     ];
 
     let state = {
-      apiKey: null,
+      view: 'studio',
       mode: 'image-only',
-      messages: [],
-      attached: [],
+      duration: '15s',
+      heavy: 'auto',
+      foley: false,
+      apiKey: null,
       busy: false,
-      abortController: null,
       stageIdx: 0,
-      chunks: 0,
       startTs: 0,
       timerId: null,
-      stageFallbackId: null,
-      pollenRaf: null,
-      blobCache: new Map(), // mediaUrl -> objectUrl
+      noteIdx: 0,
+      rafId: null,
+      abortCtrl: null,
+      attached: [],
+      messages: [],
+      latestCut: null, // { mp4, srt, sheet, shots[], qaScore, qaSummary, ffmpegCode, rawMd }
+      blobCache: new Map(),
     };
 
     // =========================================================================
-    // BOOTSTRAP
+    // INIT
     // =========================================================================
     window.addEventListener('DOMContentLoaded', () => {
-      initTheme();
-      initResponsiveMenu();
       initPolliConnect();
-      loadMessages();
-      updateFlagPreview();
-      renderFeed();
+      loadState();
+      syncFlagPreview();
+      renderAll();
 
       const input = document.getElementById('promptInput');
-      input.addEventListener('input', () => {
-        input.style.height = 'auto';
-        input.style.height = Math.min(input.scrollHeight, 180) + 'px';
-      });
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
@@ -1361,161 +721,17 @@ Scenes:
       });
     });
 
-    function initResponsiveMenu() {
-      const btn = document.getElementById('menuToggleBtn');
-      const sync = () => {
-        btn.style.display = window.innerWidth <= 960 ? 'inline-flex' : 'none';
-      };
-      sync();
-      window.addEventListener('resize', sync);
-    }
-
-    function toggleRail() {
-      document.getElementById('studioRail').classList.toggle('open');
-    }
-
-    function initTheme() {
-      const saved = localStorage.getItem(STORAGE_THEME) || 'dark';
-      applyTheme(saved);
-    }
-
-    function applyTheme(theme) {
-      document.documentElement.setAttribute('data-theme', theme);
-      document.getElementById('themeIcon').textContent = theme === 'dark' ? '☀' : '☾';
-      localStorage.setItem(STORAGE_THEME, theme);
-    }
-
-    function toggleTheme() {
-      const cur = document.documentElement.getAttribute('data-theme') || 'dark';
-      applyTheme(cur === 'dark' ? 'light' : 'dark');
-    }
-
     function initPolliConnect() {
       const el = document.getElementById('polliConnect');
       if (!el) return;
-      const syncKey = () => {
+      el.addEventListener('change', () => {
         state.apiKey = el.apiKey || null;
         if (state.apiKey) {
+          playFoley('chime');
           toast('Connected with Pollinations.', 'ok');
         }
-      };
-      el.addEventListener('change', syncKey);
-      // In case sessionStorage already holds a connected key on page load
-      setTimeout(() => {
-        if (el.apiKey) state.apiKey = el.apiKey;
-      }, 400);
-    }
-
-    // =========================================================================
-    // CONTROLS & BRIEFS
-    // =========================================================================
-    function selectMode(mode, btn) {
-      state.mode = mode;
-      document.querySelectorAll('.mode-card').forEach((c) => c.classList.remove('active'));
-      if (btn) btn.classList.add('active');
-      const costMap = {
-        'image-only': '~$0.015',
-        'dry-run': '~$0.0003',
-        'heavy-edit': '~$0.016',
-        video: '~$0.31 paid',
-      };
-      document.getElementById('estCostLabel').textContent = costMap[mode] || '~$0.015';
-      updateFlagPreview();
-    }
-
-    function buildFlags() {
-      const aspect = document.getElementById('optAspect').value;
-      const shots = document.getElementById('optShots').value;
-      const voice = document.getElementById('optVoice').value;
-      const imgModel = document.getElementById('optImageModel').value;
-
-      const flags = [];
-      if (state.mode === 'image-only') flags.push('--image-only');
-      else if (state.mode === 'dry-run') flags.push('--image-only', '--dry-run');
-      else if (state.mode === 'heavy-edit') flags.push('--image-only', '--heavy-edit');
-      else if (state.mode === 'video') flags.push('--mode=video');
-
-      flags.push(`--aspect=${aspect}`, `--shots=${shots}`, `--voice=${voice}`);
-      if (imgModel !== 'mai') flags.push(`--image-model=${imgModel}`);
-      return flags.join(' ');
-    }
-
-    function updateFlagPreview() {
-      document.getElementById('flagPreview').textContent = buildFlags();
-    }
-
-    function loadBrief(idx) {
-      const b = BRIEFS[idx];
-      if (!b) return;
-      document.getElementById('optAspect').value = b.aspect;
-      document.getElementById('optShots').value = b.shots;
-      updateFlagPreview();
-      const input = document.getElementById('promptInput');
-      input.value = b.text;
-      input.style.height = 'auto';
-      input.style.height = Math.min(input.scrollHeight, 180) + 'px';
-      input.focus();
-      document.getElementById('studioRail').classList.remove('open');
-    }
-
-    // =========================================================================
-    // REFERENCE MEDIA UPLOAD (BYOP key)
-    // =========================================================================
-    async function uploadReference(ev) {
-      const file = ev.target.files?.[0];
-      ev.target.value = '';
-      if (!file) return;
-      const apiKey = getApiKey();
-      if (!apiKey) {
-        toast('Click "Connect with Pollinations" first to upload reference media.', 'err');
-        return;
-      }
-      const btn = document.getElementById('attachBtn');
-      btn.disabled = true;
-      try {
-        const fd = new FormData();
-        fd.append('file', file);
-        const res = await fetch('https://media.pollinations.ai/upload', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${apiKey}` },
-          body: fd,
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const url = data.url || data.fileUrl || data.data?.url;
-        if (!url) throw new Error('No URL returned');
-        state.attached.push({ name: file.name, url });
-        renderAttached();
-        toast(`Attached ${file.name}`, 'ok');
-      } catch (err) {
-        toast(`Upload failed: ${err.message}`, 'err');
-      } finally {
-        btn.disabled = false;
-      }
-    }
-
-    function renderAttached() {
-      const bar = document.getElementById('attachedBar');
-      if (!state.attached.length) {
-        bar.style.display = 'none';
-        bar.innerHTML = '';
-        return;
-      }
-      bar.style.display = 'flex';
-      bar.innerHTML = state.attached
-        .map(
-          (a, i) => `
-          <span class="attached-chip">
-            <span>${esc(a.name)}</span>
-            <button onclick="removeAttached(${i})" style="background:none;border:none;color:var(--text-muted);cursor:pointer;padding:0 2px;">×</button>
-          </span>`,
-        )
-        .join('');
-    }
-
-    function removeAttached(i) {
-      state.attached.splice(i, 1);
-      renderAttached();
+      });
+      setTimeout(() => { if (el.apiKey) state.apiKey = el.apiKey; }, 450);
     }
 
     function getApiKey() {
@@ -1524,491 +740,741 @@ Scenes:
     }
 
     // =========================================================================
-    // SEND PROMPT & LIVE STREAMING
+    // SUBTLE WEBAUDIO FOLEY (CLAPPERBOARD / TICK / CHIME)
+    // =========================================================================
+    let audioCtx = null;
+    function playFoley(kind) {
+      if (!state.foley) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        if (kind === 'clap') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(140, now + 0.06);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+          osc.start(now); osc.stop(now + 0.075);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(kind === 'chime' ? 660 : 440, now);
+          osc.frequency.setValueAtTime(kind === 'chime' ? 880 : 520, now + 0.07);
+          gain.gain.setValueAtTime(0.05, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.start(now); osc.stop(now + 0.17);
+        }
+      } catch (_) {}
+    }
+
+    function toggleFoley() {
+      state.foley = !state.foley;
+      document.getElementById('foleyBtn').textContent = state.foley ? 'SFX: ON' : 'SFX: OFF';
+      document.getElementById('foleyBtn').classList.toggle('active', state.foley);
+      if (state.foley) playFoley('chime');
+    }
+
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+      const next = cur === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      document.getElementById('themeTxt').textContent = next === 'dark' ? 'LIGHT' : 'DARK';
+    }
+
+    // =========================================================================
+    // CONTROLS & FLAGS
+    // =========================================================================
+    function setView(v, btn) {
+      state.view = v;
+      document.querySelectorAll('.view-tab').forEach((b) => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderCenterStage();
+    }
+
+    function setMode(m, btn) {
+      state.mode = m;
+      document.querySelectorAll('[data-mode]').forEach((b) => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      syncFlagPreview();
+    }
+
+    function setDuration(d, btn) {
+      state.duration = d;
+      document.querySelectorAll('[data-dur]').forEach((b) => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      const sec = parseDurSec(d);
+      const ch = sec > 45 ? Math.min(6, Math.max(2, Math.ceil(sec / 60))) : 1;
+      document.getElementById('subagentHint').textContent = ch > 1 ? `${ch} SUBAGENTS` : '1 CHAPTER';
+      syncFlagPreview();
+    }
+
+    function setHeavy(h, btn) {
+      state.heavy = h;
+      document.querySelectorAll('[data-heavy]').forEach((b) => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      syncFlagPreview();
+    }
+
+    function parseDurSec(d) {
+      const m = String(d).match(/^(\d+)(s|m)$/);
+      if (!m) return 15;
+      return parseInt(m[1], 10) * (m[2] === 'm' ? 60 : 1);
+    }
+
+    function buildFlags() {
+      const aspect = document.getElementById('optAspect').value;
+      const voice = document.getElementById('optVoice').value;
+      const img = document.getElementById('optImageModel').value;
+      const sec = parseDurSec(state.duration);
+      const shots = sec <= 20 ? 3 : sec <= 45 ? 4 : Math.min(18, Math.max(6, Math.round(sec / 15)));
+
+      const f = [];
+      if (state.mode === 'image-only') f.push('--image-only');
+      else if (state.mode === 'dry-run') f.push('--image-only', '--dry-run');
+      else f.push('--mode=video');
+
+      f.push(`--duration=${state.duration}`, `--shots=${shots}`, `--aspect=${aspect}`, `--voice=${voice}`);
+      if (state.heavy !== 'auto') f.push(`--heavy-edit=${state.heavy}`);
+      if (img !== 'mai') f.push(`--image-model=${img}`);
+      return f.join(' ');
+    }
+
+    function syncFlagPreview() {
+      const flags = buildFlags();
+      document.getElementById('flagPreview').textContent = flags;
+      const est = state.mode === 'dry-run' ? '~$0.0003' : state.mode === 'video' ? '~$0.31 paid' : parseDurSec(state.duration) > 45 ? '~$0.04+' : '~$0.015';
+      document.getElementById('estBadge').textContent = est;
+      document.getElementById('tlEngineTag').textContent = `${state.heavy.toUpperCase()} MCP · ${state.mode.toUpperCase()}`;
+    }
+
+    function loadTemplate(idx) {
+      const t = TEMPLATES[idx];
+      if (!t) return;
+      document.getElementById('projectTitle').value = t.title.toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 20);
+      document.getElementById('optAspect').value = t.aspect;
+      const durBtn = document.querySelector(`[data-dur="${t.dur}"]`);
+      if (durBtn) setDuration(t.dur, durBtn);
+      const input = document.getElementById('promptInput');
+      input.value = t.prompt;
+      input.focus();
+      playFoley('tick');
+    }
+
+    function quickPrompt(txt) {
+      document.getElementById('promptInput').value = txt;
+      sendPrompt();
+    }
+
+    // =========================================================================
+    // REFERENCE UPLOAD
+    // =========================================================================
+    async function uploadRef(ev) {
+      const file = ev.target.files?.[0];
+      ev.target.value = '';
+      if (!file) return;
+      const key = getApiKey();
+      if (!key) return toast('Connect with Pollinations first to attach reference media.', 'err');
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await fetch('https://media.pollinations.ai/upload', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${key}` },
+          body: fd,
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const d = await res.json();
+        const url = d.url || d.fileUrl || d.data?.url;
+        if (!url) throw new Error('No URL returned');
+        state.attached.push({ name: file.name, url });
+        renderRefBin();
+        toast(`Attached ${file.name}`, 'ok');
+      } catch (e) {
+        toast(`Upload failed: ${e.message}`, 'err');
+      }
+    }
+
+    function renderRefBin() {
+      const el = document.getElementById('refBin');
+      if (!state.attached.length) {
+        el.innerHTML = 'No references attached.';
+        return;
+      }
+      el.innerHTML = state.attached
+        .map((a, i) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 6px;border:1px solid var(--honey);margin-bottom:4px;border-radius:3px;">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(a.name)}</span>
+          <button onclick="state.attached.splice(${i},1);renderRefBin();" style="background:none;border:none;color:var(--rose);cursor:pointer;">×</button>
+        </div>`)
+        .join('');
+    }
+
+    // =========================================================================
+    // SEND PROMPT & REAL-TIME AGENT EXECUTION
     // =========================================================================
     async function sendPrompt() {
       if (state.busy) return;
       const apiKey = getApiKey();
-      if (!apiKey) {
-        toast('Click "Connect with Pollinations" in the top right to start directing.', 'err');
-        return;
-      }
+      if (!apiKey) return toast('Click "Connect with Pollinations" (top right) first.', 'err');
 
       const input = document.getElementById('promptInput');
-      let raw = input.value.trim();
+      const raw = input.value.trim();
       if (!raw && !state.attached.length) return;
 
-      // Short follow-ups ("go", "give me video link") should NOT have new flags appended
-      const isShortFollowUp = /^(go|proceed|render|start|give me (the )?(video|mp4)? ?link|video link|link\??|help)$/i.test(raw);
-      let finalPrompt = raw;
+      const isFollowUp = /^(go|proceed|render|give me (the )?(video|mp4)? ?link|video link|link\??|help)$/i.test(raw);
+      let full = raw;
       if (state.attached.length) {
-        finalPrompt += '\n\nReference media:\n' + state.attached.map((a) => `- ${a.name}: ${a.url}`).join('\n');
+        full += '\n\nReference Media:\n' + state.attached.map((a) => `- ${a.name}: ${a.url}`).join('\n');
         state.attached = [];
-        renderAttached();
+        renderRefBin();
       }
-      if (!isShortFollowUp && !/--(mode|image-only|low-budget|with-video|dry-run)/i.test(finalPrompt)) {
-        finalPrompt = `${finalPrompt} ${buildFlags()}`.trim();
+      if (!isFollowUp && !/--(mode|image-only|low-budget|with-video|dry-run)/i.test(full)) {
+        full = `${full} ${buildFlags()}`.trim();
       }
 
       input.value = '';
-      input.style.height = 'auto';
+      const uMsg = { id: 'u_' + Date.now(), role: 'user', display: raw, content: full, ts: new Date().toISOString() };
+      const aMsg = { id: 'a_' + Date.now(), role: 'assistant', content: '', error: null, ts: new Date().toISOString() };
+      state.messages.push(uMsg, aMsg);
+      saveState();
 
-      const userMsg = {
-        id: 'u_' + Date.now(),
-        role: 'user',
-        display: raw || 'Reference media brief',
-        content: finalPrompt,
-        ts: new Date().toISOString(),
-      };
-      const assistantMsg = {
-        id: 'a_' + Date.now(),
-        role: 'assistant',
-        content: '',
-        error: null,
-        ts: new Date().toISOString(),
-      };
-
-      state.messages.push(userMsg, assistantMsg);
-      saveMessages();
-      startTheater();
-      renderFeed(true);
+      playFoley('clap');
+      startBusy();
+      renderAll(true);
 
       const history = state.messages
-        .filter((m) => m.id !== assistantMsg.id && !m.error)
+        .filter((m) => m.id !== aMsg.id && !m.error)
         .map((m) => ({ role: m.role, content: m.content }));
 
-      state.abortController = new AbortController();
+      state.abortCtrl = new AbortController();
 
       try {
         const res = await fetch(CHAT_ENDPOINT, {
           method: 'POST',
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            model: AGENT_MODEL,
-            messages: history,
-            stream: true,
-          }),
-          signal: state.abortController.signal,
+          headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: AGENT_MODEL, messages: history, stream: true }),
+          signal: state.abortCtrl.signal,
         });
-
-        if (!res.ok) {
-          const body = await res.text().catch(() => '');
-          throw new Error(formatHttpError(res.status, body));
-        }
+        if (!res.ok) throw new Error(fmtErr(res.status, await res.text().catch(() => '')));
 
         const ct = (res.headers.get('content-type') || '').toLowerCase();
         if (ct.includes('text/event-stream') && res.body) {
           const reader = res.body.getReader();
-          const decoder = new TextDecoder();
+          const dec = new TextDecoder();
           let buf = '';
           while (true) {
             const { value, done } = await reader.read();
             if (done) break;
-            buf += decoder.decode(value, { stream: true });
+            buf += dec.decode(value, { stream: true });
             const lines = buf.split(/\r?\n/);
             buf = lines.pop() || '';
-            for (const line of lines) {
-              const t = line.trim();
+            for (const l of lines) {
+              const t = l.trim();
               if (!t.startsWith('data:')) continue;
-              const payload = t.slice(5).trim();
-              if (!payload || payload === '[DONE]') continue;
+              const p = t.slice(5).trim();
+              if (!p || p === '[DONE]') continue;
               try {
-                const parsed = JSON.parse(payload);
-                const delta =
-                  parsed.choices?.[0]?.delta?.content ??
-                  (parsed.type === 'response.output_text.delta' ? parsed.delta : '');
-                if (typeof delta === 'string' && delta) {
-                  assistantMsg.content += delta;
-                  state.chunks++;
-                  detectStageFromText(assistantMsg.content);
+                const j = JSON.parse(p);
+                const d = j.choices?.[0]?.delta?.content ?? (j.type === 'response.output_text.delta' ? j.delta : '');
+                if (typeof d === 'string' && d) {
+                  aMsg.content += d;
+                  detectStage(aMsg.content);
                 }
               } catch (_) {}
             }
           }
         } else {
           const data = await res.json();
-          assistantMsg.content = data.choices?.[0]?.message?.content || '';
+          aMsg.content = data.choices?.[0]?.message?.content || '';
         }
 
-        if (!assistantMsg.content) {
-          assistantMsg.content = 'Completed without text output.';
-        }
+        parseLatestCut(aMsg.content);
+        playFoley('chime');
       } catch (err) {
-        if (err.name === 'AbortError') {
-          assistantMsg.error = 'Production stopped.';
-        } else {
-          assistantMsg.error = err.message || 'Request failed.';
-        }
+        aMsg.error = err.name === 'AbortError' ? 'Production stopped.' : err.message || 'Request failed.';
       } finally {
-        stopTheater();
-        saveMessages();
-        renderFeed(true);
-        hydrateAllVideos();
+        stopBusy();
+        saveState();
+        renderAll(true);
+        hydrateVideos();
       }
     }
 
     function abortRun() {
-      if (state.abortController) state.abortController.abort();
+      if (state.abortCtrl) state.abortCtrl.abort();
     }
 
-    // =========================================================================
-    // LIVE BEE THEATER CONTROLLER & POLLEN PARTICLES
-    // =========================================================================
-    function startTheater() {
+    function startBusy() {
       state.busy = true;
       state.stageIdx = 0;
-      state.chunks = 0;
       state.startTs = Date.now();
       document.getElementById('sendBtn').disabled = true;
+      document.getElementById('agentStateTag').textContent = 'DIRECTING';
+      document.getElementById('agentStateTag').style.color = 'var(--honey)';
 
       clearInterval(state.timerId);
-      state.timerId = setInterval(updateTheaterClock, 120);
-
-      // Gentle time-based stage progression if stream batches at completion
-      clearInterval(state.stageFallbackId);
-      state.stageFallbackId = setInterval(() => {
-        const elapsed = (Date.now() - state.startTs) / 1000;
+      state.timerId = setInterval(() => {
+        const ms = Date.now() - state.startTs;
+        const sec = ms / 1000;
+        const tc = document.getElementById('liveSmpte');
+        if (tc) {
+          const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+          const ss = String(Math.floor(sec % 60)).padStart(2, '0');
+          const ff = String(Math.floor((ms % 1000) / 41.6)).padStart(2, '0');
+          tc.textContent = `00:${mm}:${ss}:${ff}`;
+        }
+        // Smooth time progression across stages while waiting
         let target = 0;
-        if (elapsed > 85) target = 3;
-        else if (elapsed > 42) target = 2;
-        else if (elapsed > 14) target = 1;
+        if (sec > 75) target = 3;
+        else if (sec > 36) target = 2;
+        else if (sec > 12) target = 1;
         if (target > state.stageIdx) {
           state.stageIdx = target;
-          syncTheaterDOM();
+          playFoley('tick');
+          syncStagePortrait();
         }
-      }, 1500);
+        if (Math.floor(sec) % 7 === 0) {
+          const noteEl = document.getElementById('humanNote');
+          if (noteEl) noteEl.textContent = HUMAN_NOTES[Math.floor(sec / 7) % HUMAN_NOTES.length];
+        }
+      }, 150);
     }
 
-    function stopTheater() {
+    function stopBusy() {
       state.busy = false;
-      state.abortController = null;
+      state.abortCtrl = null;
       clearInterval(state.timerId);
-      clearInterval(state.stageFallbackId);
-      if (state.pollenRaf) cancelAnimationFrame(state.pollenRaf);
-      state.pollenRaf = null;
+      if (state.rafId) cancelAnimationFrame(state.rafId);
+      state.rafId = null;
       document.getElementById('sendBtn').disabled = false;
+      document.getElementById('agentStateTag').textContent = 'READY';
+      document.getElementById('agentStateTag').style.color = 'var(--mint)';
     }
 
-    function detectStageFromText(text) {
+    function detectStage(txt) {
       let next = state.stageIdx;
-      if (/Stage 4|Vision QA|Contact Sheet/i.test(text)) next = Math.max(next, 3);
-      else if (/Stage 3|Compositing|Cut v1/i.test(text)) next = Math.max(next, 2);
-      else if (/Stage 2|Generating visuals|narration/i.test(text)) next = Math.max(next, 1);
+      if (/Stage 4|Vision QA|Contact Sheet/i.test(txt)) next = Math.max(next, 3);
+      else if (/Stage 3|Compositing|Cut v1/i.test(txt)) next = Math.max(next, 2);
+      else if (/Stage 2|Generating visuals|narration/i.test(txt)) next = Math.max(next, 1);
       if (next !== state.stageIdx) {
         state.stageIdx = next;
-        syncTheaterDOM();
+        playFoley('tick');
+        syncStagePortrait();
       }
     }
 
-    function updateTheaterClock() {
-      const tc = document.getElementById('theaterTimecode');
-      if (!tc) return;
-      const ms = Date.now() - state.startTs;
-      const mins = String(Math.floor(ms / 60000)).padStart(2, '0');
-      const secs = String(Math.floor((ms % 60000) / 1000)).padStart(2, '0');
-      const tenths = Math.floor((ms % 1000) / 100);
-      tc.textContent = `${mins}:${secs}.${tenths}`;
-    }
-
-    function syncTheaterDOM() {
+    function syncStagePortrait() {
       const st = STAGES[state.stageIdx] || STAGES[0];
-      const h = document.getElementById('theaterHeadline');
-      const c = document.getElementById('theaterCaption');
-      const p = document.getElementById('theaterProgress');
-      if (h) h.textContent = st.headline;
-      if (c) c.textContent = st.caption;
-      if (p) p.style.width = st.progress + '%';
-
-      document.querySelectorAll('.bee-stage-frame img').forEach((img) => {
-        img.classList.toggle('active', img.getAttribute('data-src') === st.img);
+      document.querySelectorAll('.bee-portrait-box img').forEach((img) => {
+        img.classList.toggle('active', img.dataset.src === st.img);
       });
-      document.querySelectorAll('.step-pill').forEach((pill, idx) => {
-        pill.classList.toggle('active', idx === state.stageIdx);
-        pill.classList.toggle('done', idx < state.stageIdx);
-      });
+      const lbl = document.getElementById('portraitStageLbl');
+      if (lbl) lbl.textContent = `STAGE 0${state.stageIdx + 1} · ${st.name}`;
     }
 
-    function renderTheaterCard() {
-      const st = STAGES[state.stageIdx] || STAGES[0];
-      const stepsHtml = STAGES.map(
-        (s, idx) => `
-        <div class="step-pill ${idx === state.stageIdx ? 'active' : idx < state.stageIdx ? 'done' : ''}">
-          <span class="step-num">${s.num}</span>
-          <span class="step-name">${s.name}</span>
-        </div>`,
-      ).join('');
+    // =========================================================================
+    // PARSE SHOT LIST, MEDIA LINKS & TIMELINE FROM AGENT OUTPUT
+    // =========================================================================
+    function parseLatestCut(md) {
+      if (!md) return;
+      const mp4M = md.match(/Direct MP4 URL:\*\*\s*(https:\/\/media\.pollinations\.ai\/[^\s)\]]+)/i)
+        || md.match(/Asset 1:\*\*\s*(https:\/\/media\.pollinations\.ai\/[^\s)\]]+)/i);
+      const srtM = md.match(/Subtitles \(\.srt\):\*\*\s*(https:\/\/media\.pollinations\.ai\/[^\s)\]]+)/i);
+      const sheetM = md.match(/Contact Sheet:\*\*\s*(https:\/\/media\.pollinations\.ai\/[^\s)\]]+)/i)
+        || md.match(/!\[Visual QA Contact Sheet\]\((https:\/\/media\.pollinations\.ai\/[^\s)]+)\)/i);
+      const scoreM = md.match(/Score:\*\*\s*(\d+\/10[^—\n]*)/i);
+      const ffM = md.match(/```ffmpeg\n([\s\S]*?)```/i);
 
-      return `
-        <div class="theater-card" id="theaterCard">
-          <canvas class="pollen-canvas" id="pollenCanvas"></canvas>
-          <div class="theater-top">
-            <div class="bee-stage-frame">
-              <img src="assets/bee-storyboard.webp" data-src="assets/bee-storyboard.webp" class="${st.img === 'assets/bee-storyboard.webp' ? 'active' : ''}" alt="Storyboarding" />
-              <img src="assets/bee-editing.webp" data-src="assets/bee-editing.webp" class="${st.img === 'assets/bee-editing.webp' ? 'active' : ''}" alt="Editing" />
-              <img src="assets/bee-qa.webp" data-src="assets/bee-qa.webp" class="${st.img === 'assets/bee-qa.webp' ? 'active' : ''}" alt="Vision QA" />
-              <div class="flying-bee-orbit" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                  <ellipse class="bee-wing-l" cx="9" cy="8" rx="4" ry="2.4" fill="rgba(255,255,255,0.85)" />
-                  <ellipse class="bee-wing-r" cx="15" cy="8" rx="4" ry="2.4" fill="rgba(255,255,255,0.85)" />
-                  <ellipse cx="12" cy="14" rx="6" ry="4.5" fill="#f2c14e" stroke="#1a1714" stroke-width="1.4" />
-                  <path d="M10 10v8M14 10v8" stroke="#1a1714" stroke-width="1.6" />
-                </svg>
-              </div>
-            </div>
+      const shots = [];
+      const shotRe = /- \*\*Shot (\d+)\*\* \(`([^`]+)`, `([^`]+)` → `([^`]+)`\):\s*(.+)/g;
+      let m;
+      while ((m = shotRe.exec(md)) !== null) {
+        shots.push({ id: m[1], engine: m[2], motion: m[3], transition: m[4], title: m[5].trim() });
+      }
 
-            <div class="theater-info">
-              <div class="theater-head">
-                <span class="live-badge"><span class="live-dot"></span>IN PRODUCTION</span>
-                <div style="display:flex; align-items:center; gap:10px;">
-                  <span class="timecode" id="theaterTimecode">00:00.0</span>
-                  <button class="stop-btn" onclick="abortRun()">Stop</button>
-                </div>
-              </div>
-              <h3 class="theater-headline" id="theaterHeadline">${st.headline}</h3>
-              <p class="theater-caption" id="theaterCaption">${st.caption}</p>
-              <div class="stage-stepper">${stepsHtml}</div>
-            </div>
-          </div>
-          <div class="filmstrip-track">
-            <div class="filmstrip-progress" id="theaterProgress" style="width:${st.progress}%;"></div>
-            <div class="filmstrip-sprockets"></div>
-          </div>
-        </div>
-      `;
+      if (mp4M || shots.length) {
+        state.latestCut = {
+          mp4: mp4M ? mp4M[1] : state.latestCut?.mp4 || null,
+          srt: srtM ? srtM[1] : state.latestCut?.srt || null,
+          sheet: sheetM ? sheetM[1] : state.latestCut?.sheet || null,
+          qaScore: scoreM ? scoreM[1].trim() : null,
+          ffmpegCode: ffM ? ffM[1].trim() : null,
+          shots: shots.length ? shots : state.latestCut?.shots || [],
+          rawMd: md,
+        };
+      }
     }
 
-    function startPollenCanvas() {
-      const canvas = document.getElementById('pollenCanvas');
+    // =========================================================================
+    // 60FPS PIXEL-ART BEE STUDIO FLOOR CANVAS (HUMANISTIC LIVE ANIMATION!)
+    // =========================================================================
+    function startPixelStudioCanvas() {
+      const canvas = document.getElementById('studioCanvas');
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
-      const dpr = window.devicePixelRatio || 1;
-      const resize = () => {
-        const rect = canvas.getBoundingClientRect();
-        canvas.width = rect.width * dpr;
-        canvas.height = rect.height * dpr;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      };
-      resize();
-      const particles = Array.from({ length: 24 }, () => ({
-        x: Math.random() * canvas.clientWidth,
-        y: Math.random() * canvas.clientHeight,
-        r: 1.2 + Math.random() * 2.2,
-        vx: 0.15 + Math.random() * 0.35,
-        vy: -0.15 - Math.random() * 0.3,
-        a: 0.25 + Math.random() * 0.55,
+      const W = 520, H = 225;
+      canvas.width = W; canvas.height = H;
+      ctx.imageSmoothingEnabled = false;
+
+      const secDur = parseDurSec(state.duration);
+      const subCount = secDur > 45 ? Math.min(4, Math.ceil(secDur / 60)) : 1;
+
+      const bees = [
+        { x: 90, y: 110, tx: 90, ty: 110, role: 'LEAD', color: '#f2c14e', phase: 0 },
+        ...Array.from({ length: subCount }, (_, i) => ({
+          x: 130 + i * 70, y: 80 + (i % 2) * 35,
+          tx: 200 + i * 60, ty: 95, role: subCount > 1 ? `CH${i + 1}` : 'CREW',
+          color: i % 2 ? '#6bc4f5' : '#6be0a6', phase: i * 1.7 + 1,
+        })),
+      ];
+
+      const sparks = Array.from({ length: 18 }, () => ({
+        x: Math.random() * W, y: Math.random() * H,
+        vx: 0.3 + Math.random() * 0.4, vy: -0.25 - Math.random() * 0.35,
       }));
-      const tick = () => {
-        if (!state.busy || !document.getElementById('pollenCanvas')) return;
-        const w = canvas.clientWidth;
-        const h = canvas.clientHeight;
-        ctx.clearRect(0, 0, w, h);
-        for (const p of particles) {
-          p.x += p.vx;
-          p.y += p.vy;
-          if (p.x > w + 10) p.x = -10;
-          if (p.y < -10) p.y = h + 10;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(242, 193, 78, ${p.a})`;
-          ctx.fill();
-        }
-        state.pollenRaf = requestAnimationFrame(tick);
+
+      let t = 0;
+      const drawPixelBee = (bx, by, wingUp, badge, badgeCol) => {
+        const x = Math.round(bx), y = Math.round(by);
+        // Wings
+        ctx.fillStyle = 'rgba(245,242,235,0.85)';
+        ctx.fillRect(x - 6, y - (wingUp ? 12 : 9), 6, 4);
+        ctx.fillRect(x + 2, y - (wingUp ? 12 : 9), 6, 4);
+        // Body (honey gold + dark stripes)
+        ctx.fillStyle = '#f2c14e';
+        ctx.fillRect(x - 9, y - 6, 18, 12);
+        ctx.fillStyle = '#181613';
+        ctx.fillRect(x - 4, y - 6, 3, 12);
+        ctx.fillRect(x + 2, y - 6, 3, 12);
+        // Cute pixel eye
+        ctx.fillStyle = '#11100e';
+        ctx.fillRect(x + 5, y - 3, 3, 3);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x + 6, y - 3, 1, 1);
+        // Role tag
+        ctx.fillStyle = badgeCol;
+        ctx.font = 'bold 9px "JetBrains Mono", monospace';
+        ctx.fillText(badge, x - 11, y + 17);
       };
-      tick();
+
+      const loop = () => {
+        if (!state.busy || !document.getElementById('studioCanvas')) return;
+        t += 0.06;
+        ctx.fillStyle = '#11100e';
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle pixel studio grid
+        ctx.fillStyle = 'rgba(242,193,78,0.06)';
+        for (let gx = 8; gx < W; gx += 16) for (let gy = 8; gy < H; gy += 16) ctx.fillRect(gx, gy, 2, 2);
+
+        // 4 Pixel Workstations
+        STAGES.forEach((st, idx) => {
+          const dx = Math.round(st.deskX * W) - 42;
+          const dy = 148;
+          const active = idx === state.stageIdx;
+          const done = idx < state.stageIdx;
+
+          // Desk
+          ctx.fillStyle = active ? '#2b2416' : '#1b1916';
+          ctx.fillRect(dx, dy, 84, 34);
+          ctx.strokeStyle = active ? '#f2c14e' : done ? '#6be0a6' : '#342f28';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(dx, dy, 84, 34);
+
+          // Glowing monitor / lamp on desk
+          ctx.fillStyle = active ? '#f2c14e' : done ? '#6be0a6' : '#4b4439';
+          ctx.fillRect(dx + 12, dy - 14, 24, 14);
+          ctx.fillStyle = '#11100e';
+          ctx.fillRect(dx + 15, dy - 11, 18, 8);
+          if (active) {
+            ctx.fillStyle = '#ffd66b';
+            ctx.fillRect(dx + 17, dy - 9, Math.round(6 + Math.sin(t * 2) * 5), 4);
+          }
+
+          // Label
+          ctx.fillStyle = active ? '#f2c14e' : done ? '#6be0a6' : '#80786b';
+          ctx.font = 'bold 10px "Silkscreen", monospace';
+          ctx.fillText(st.name, dx + 10, dy + 21);
+        });
+
+        // Floating golden pollen pixels
+        ctx.fillStyle = 'rgba(242,193,78,0.55)';
+        for (const sp of sparks) {
+          sp.x += sp.vx; sp.y += sp.vy;
+          if (sp.x > W) sp.x = 0;
+          if (sp.y < 0) sp.y = H;
+          ctx.fillRect(Math.round(sp.x), Math.round(sp.y), 2, 2);
+        }
+
+        // Move bees smoothly toward active workstation
+        const curDesk = STAGES[state.stageIdx] || STAGES[0];
+        bees.forEach((b, i) => {
+          const targetX = i === 0 ? curDesk.deskX * W : ((curDesk.deskX * W) + (i % 2 ? -55 : 55) + Math.sin(t * 0.7 + b.phase) * 28);
+          const targetY = 82 + Math.sin(t * 1.4 + b.phase) * 14;
+          b.x += (targetX - b.x) * 0.04;
+          b.y += (targetY - b.y) * 0.04;
+          drawPixelBee(b.x, b.y, Math.sin(t * 6 + b.phase) > 0, b.role, b.color);
+        });
+
+        // Speech bubble above Lead Bee
+        const bx = Math.max(12, Math.min(W - 230, Math.round(bees[0].x - 75)));
+        const by = 18;
+        ctx.fillStyle = '#1b1916';
+        ctx.fillRect(bx, by, 220, 26);
+        ctx.strokeStyle = '#f2c14e';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx, by, 220, 26);
+        ctx.fillStyle = '#f5f2eb';
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.fillText(curDesk.bubble.slice(0, 32), bx + 8, by + 16);
+
+        state.rafId = requestAnimationFrame(loop);
+      };
+      loop();
     }
 
     // =========================================================================
-    // FEED RENDERING + BLOB MP4 PLAYER (BYPASSES media.pollinations.ai CSP!)
+    // RENDERING ALL 3 PANES
     // =========================================================================
-    function renderFeed(scroll = false) {
-      const inner = document.getElementById('feedInner');
-      if (!state.messages.length && !state.busy) {
-        inner.innerHTML = `
-          <div class="hero-empty">
-            <div class="hero-medallion">
-              <div class="hero-medallion-ring"></div>
-              <div class="hero-medallion-img">
-                <img src="assets/bee-storyboard.webp" alt="Polli-Video-Director" />
+    function renderAll(scrollChat = false) {
+      renderCenterStage();
+      renderShotBin();
+      renderTimeline();
+      renderChat(scrollChat);
+    }
+
+    function renderCenterStage() {
+      const wrap = document.getElementById('centerStage');
+
+      if (state.view === 'storyboard') {
+        const shots = state.latestCut?.shots || [];
+        wrap.innerHTML = `
+          <div class="sec-tag"><span>STORYBOARD GRID</span><span>${shots.length} SHOTS</span></div>
+          ${shots.length ? `<div class="sb-grid">${shots.map((s) => `
+            <div class="sb-card">
+              <div class="shot-bin-top" style="margin-bottom:8px;">
+                <span class="px-font" style="font-size:0.7rem; color:var(--honey);">SHOT 0${s.id}</span>
+                <span class="shot-badge">${esc(s.engine)}</span>
               </div>
-            </div>
-            <h1 class="hero-title">Direct a finished cut from a single prompt.</h1>
-            <p class="hero-sub">
-              Connect your Pollinations account, pick Image-Only or AI Video mode, and watch GPT-6.1 Terra plan, illustrate, narrate, composite, and QA-verify your MP4.
-            </p>
-            <div class="starter-grid">
-              <button class="starter-card" onclick="loadBrief(0)">
-                <span class="starter-tag">16:9 · 4 SHOTS</span>
-                <div class="starter-name">PulseFlow SaaS Launch</div>
-                <div class="starter-desc">Dark-mode UI keyframes, workflow diagram, and closing CTA card.</div>
-              </button>
-              <button class="starter-card" onclick="loadBrief(1)">
-                <span class="starter-tag">16:9 · 4 SHOTS</span>
-                <div class="starter-name">How DNS Works in 40ms</div>
-                <div class="starter-desc">Mermaid network flow + Vega-Lite latency chart with narration.</div>
-              </button>
-              <button class="starter-card" onclick="loadBrief(2)">
-                <span class="starter-tag">9:16 · 3 SHOTS</span>
-                <div class="starter-name">Monsoon Signal Teaser</div>
-                <div class="starter-desc">Vertical atmospheric short film trailer with eased camera motion.</div>
-              </button>
-            </div>
+              <div style="font-weight:600; font-size:0.85rem; margin-bottom:6px;">${esc(s.title)}</div>
+              <div class="mono" style="font-size:0.68rem; color:var(--text-3); margin-bottom:10px;">${esc(s.motion)} → ${esc(s.transition)}</div>
+              <button class="px-btn" style="width:100%;" onclick="quickPrompt('Regenerate Shot ${s.id} (${escAttr(s.title)}) with stronger framing and contrast')">Retake Shot ${s.id}</button>
+            </div>`).join('')}</div>` : `<div class="px-box" style="padding:24px; text-align:center; color:var(--text-3);">Run a prompt to populate the visual storyboard grid.</div>`}
+        `;
+        return;
+      }
+
+      if (state.view === 'inspect') {
+        const cut = state.latestCut;
+        wrap.innerHTML = `
+          <div class="sec-tag"><span>FFMPEG COMPOSITOR & QA INSPECTOR</span></div>
+          ${cut?.sheet ? `<div class="px-box" style="padding:10px; margin-bottom:10px; cursor:zoom-in;" onclick="openLightbox('${escAttr(cut.sheet)}')"><img src="${escAttr(cut.sheet)}" style="width:100%; max-height:260px; object-fit:contain; display:block;" /></div>` : ''}
+          <div class="px-box" style="padding:12px;">
+            <div class="px-font" style="font-size:0.68rem; color:var(--honey); margin-bottom:8px;">GENERATED FILTERGRAPH</div>
+            <pre class="mono" style="font-size:0.7rem; overflow-x:auto; margin:0; color:var(--text-2);">${esc(cut?.ffmpegCode || 'No FFmpeg filtergraph yet.')}</pre>
           </div>
         `;
         return;
       }
 
-      const cards = state.messages
-        .map((m) => {
-          // While busy, show the Live Bee Theater instead of an empty assistant bubble
-          if (state.busy && m === state.messages[state.messages.length - 1] && m.role === 'assistant') {
-            return renderTheaterCard();
-          }
-          if (m.role === 'user') return renderUserCard(m);
-          return renderDirectorCard(m);
-        })
-        .join('');
-
-      inner.innerHTML = cards;
-      if (state.busy) startPollenCanvas();
-      if (scroll) {
-        const feed = document.getElementById('feed');
-        feed.scrollTop = feed.scrollHeight;
-      }
-    }
-
-    function renderUserCard(m) {
-      const time = new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      return `
-        <div class="msg-user">
-          <div class="msg-user-meta"><span>You</span><span>${time}</span></div>
-          <div>${esc(m.display || m.content).replace(/\n/g, '<br/>')}</div>
-        </div>
-      `;
-    }
-
-    function extractProductionLinks(text) {
-      const mp4Match =
-        text.match(/Direct MP4 URL:\*\*\s*(https:\/\/media\.pollinations\.ai\/[^\s)\]]+)/i) ||
-        text.match(/Watch Final Video[^\]]*\]\((https:\/\/media\.pollinations\.ai\/[^\s)]+)\)/i) ||
-        text.match(/Asset 1:\*\*\s*(https:\/\/media\.pollinations\.ai\/[^\s)\]]+)/i);
-      const srtMatch =
-        text.match(/Subtitles \(\.srt\):\*\*\s*(https:\/\/media\.pollinations\.ai\/[^\s)\]]+)/i) ||
-        text.match(/Download Subtitles[^\]]*\]\((https:\/\/media\.pollinations\.ai\/[^\s)]+)\)/i);
-      const sheetMatch =
-        text.match(/Contact Sheet:\*\*\s*(https:\/\/media\.pollinations\.ai\/[^\s)\]]+)/i) ||
-        text.match(/!\[Visual QA Contact Sheet\]\((https:\/\/media\.pollinations\.ai\/[^\s)]+)\)/i);
-      return {
-        mp4: mp4Match ? mp4Match[1] : null,
-        srt: srtMatch ? srtMatch[1] : null,
-        sheet: sheetMatch ? sheetMatch[1] : null,
-      };
-    }
-
-    function renderDirectorCard(m) {
-      const time = new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      if (m.error) {
-        return `
-          <div class="msg-director" style="border-color:var(--rose);">
-            <div class="msg-director-head">
-              <strong style="font-size:0.82rem; color:var(--rose);">Production Error</strong>
-              <span class="font-mono" style="font-size:0.68rem; color:var(--text-muted);">${time}</span>
-            </div>
-            <div class="msg-director-body" style="font-size:0.85rem; color:var(--rose);">${esc(m.error)}</div>
-          </div>
-        `;
-      }
-
-      const links = extractProductionLinks(m.content || '');
-      let cinemaHtml = '';
-      if (links.mp4) {
-        cinemaHtml = `
-          <div class="cinema-box" data-mp4-url="${escAttr(links.mp4)}">
-            <div class="cinema-video-wrap">
-              <video controls playsinline preload="metadata" data-video-for="${escAttr(links.mp4)}"></video>
-            </div>
-            <div class="cinema-bar">
-              <span class="font-mono" style="font-size:0.72rem; color:var(--text-muted);" data-status-for="${escAttr(links.mp4)}">Loading stream...</span>
-              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                ${links.srt ? `<button class="btn-ghost" onclick="downloadBlobUrl('${escAttr(links.srt)}', 'subtitles.srt')">Subtitles (.srt)</button>` : ''}
-                <button class="btn-honey" onclick="downloadBlobUrl('${escAttr(links.mp4)}', 'polli-director-cut.mp4')">Download MP4</button>
+      // STUDIO VIEW (Default)
+      if (state.busy) {
+        const st = STAGES[state.stageIdx] || STAGES[0];
+        const secDur = parseDurSec(state.duration);
+        const subCount = secDur > 45 ? Math.min(6, Math.max(2, Math.ceil(secDur / 60))) : 0;
+        wrap.innerHTML = `
+          <div class="monitor-screen">
+            <div class="bee-floor-grid">
+              <div class="bee-portrait-box">
+                <img src="assets/pixel-bee-storyboard.webp" data-src="assets/pixel-bee-storyboard.webp" class="pixel-art ${st.img === 'assets/pixel-bee-storyboard.webp' ? 'active' : ''}" alt="Storyboard Bee" />
+                <img src="assets/pixel-bee-editor.webp" data-src="assets/pixel-bee-editor.webp" class="pixel-art ${st.img === 'assets/pixel-bee-editor.webp' ? 'active' : ''}" alt="Editor Bee" />
+                <img src="assets/pixel-bee-qa.webp" data-src="assets/pixel-bee-qa.webp" class="pixel-art ${st.img === 'assets/pixel-bee-qa.webp' ? 'active' : ''}" alt="QA Bee" />
+                <div class="bee-portrait-tag">
+                  <span id="portraitStageLbl">STAGE 0${state.stageIdx + 1} · ${st.name}</span>
+                  <span>● REC</span>
+                </div>
+              </div>
+              <div class="floor-canvas-wrap">
+                <canvas id="studioCanvas"></canvas>
+                <div class="floor-telemetry">
+                  <div class="tele-row">
+                    <span class="mono" id="humanNote" style="font-size:0.74rem; color:var(--honey);">${HUMAN_NOTES[0]}</span>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                      <span class="mono" id="liveSmpte" style="font-size:0.8rem; font-weight:700;">00:00:00:00</span>
+                      <button class="px-btn" style="border-color:var(--rose); color:var(--rose);" onclick="abortRun()">STOP</button>
+                    </div>
+                  </div>
+                  <div class="worker-pills">
+                    <span class="worker-pill hot">LEAD: GPT-6.1 TERRA</span>
+                    <span class="worker-pill">MCP: ${state.heavy.toUpperCase()}</span>
+                    ${subCount ? `<span class="worker-pill sub">SUBAGENTS: ${subCount} CHAPTERS</span>` : ''}
+                    <span class="worker-pill">TARGET: ${state.duration.toUpperCase()}</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         `;
+        startPixelStudioCanvas();
+        return;
       }
 
-      const sheetHtml = links.sheet
-        ? `<div class="qa-sheet-thumb" onclick="openLightbox('${escAttr(links.sheet)}')"><img src="${escAttr(links.sheet)}" alt="Visual QA Contact Sheet" loading="lazy" /></div>`
-        : '';
-
-      return `
-        <div class="msg-director">
-          <div class="msg-director-head">
-            <div style="display:flex; align-items:center; gap:8px;">
-              <img src="assets/bee-qa.webp" alt="" style="width:22px;height:22px;border-radius:6px;object-fit:cover;" />
-              <strong style="font-size:0.82rem;">Polli-Video-Director</strong>
-            </div>
-            <div style="display:flex; align-items:center; gap:10px;">
-              <span class="font-mono" style="font-size:0.68rem; color:var(--text-muted);">${time}</span>
-              <button class="btn-ghost" style="padding:3px 8px; font-size:0.7rem;" onclick="copyMsg('${m.id}')">Copy</button>
+      if (state.latestCut?.mp4) {
+        const c = state.latestCut;
+        wrap.innerHTML = `
+          <div class="monitor-screen cinema-stage">
+            <video controls playsinline preload="metadata" data-video-for="${escAttr(c.mp4)}"></video>
+            <div class="cinema-controls">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span class="px-font" style="font-size:0.68rem; color:var(--mint);" data-status-for="${escAttr(c.mp4)}">LOADING MP4...</span>
+                ${c.qaScore ? `<span class="shot-badge">QA ${esc(c.qaScore)}</span>` : ''}
+              </div>
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                ${c.sheet ? `<button class="px-btn" onclick="openLightbox('${escAttr(c.sheet)}')">QA SHEET</button>` : ''}
+                ${c.srt ? `<button class="px-btn" onclick="downloadBlob('${escAttr(c.srt)}', 'subtitles.srt')">.SRT</button>` : ''}
+                <button class="px-btn honey" onclick="downloadBlob('${escAttr(c.mp4)}', 'polli-cut.mp4')">DOWNLOAD MP4</button>
+              </div>
             </div>
           </div>
-          <div class="msg-director-body">
-            ${cinemaHtml}
-            <div class="md">${renderMarkdown(m.content || '')}</div>
-            ${sheetHtml}
+        `;
+        hydrateVideos();
+        return;
+      }
+
+      // IDLE PIXEL-ART WELCOME STAGE
+      wrap.innerHTML = `
+        <div class="monitor-screen">
+          <div class="idle-stage">
+            <div class="idle-art">
+              <img src="assets/pixel-bee-storyboard.webp" class="pixel-art" alt="Pixel Bee Director" />
+            </div>
+            <div>
+              <div class="px-font" style="font-size:0.7rem; color:var(--honey); margin-bottom:6px;">POLLINATIONS FILM WORKSTATION</div>
+              <h1 class="serif" style="margin:0 0 8px; font-size:1.55rem; line-height:1.15;">Direct short promos or 30-minute multi-chapter films.</h1>
+              <p style="margin:0; font-size:0.83rem; color:var(--text-2); line-height:1.5;">
+                Connect with Pollinations above, pick your target length (15s–30m), and let GPT-6.1 Terra auto-route Heavy Computer MCP &amp; parallel chapter subagents.
+              </p>
+              <div class="template-row">
+                ${TEMPLATES.map((t, i) => `
+                  <button class="tpl-card" onclick="loadTemplate(${i})">
+                    <div class="mono" style="font-size:0.62rem; color:var(--honey); margin-bottom:3px;">${t.tag}</div>
+                    <div style="font-size:0.76rem; font-weight:600; color:var(--text);">${t.title}</div>
+                  </button>`).join('')}
+              </div>
+            </div>
           </div>
         </div>
       `;
     }
 
-    // Fetch MP4 as a Blob so <video> plays natively in Chrome despite media.pollinations.ai sandbox CSP
-    async function hydrateAllVideos() {
-      const videos = document.querySelectorAll('video[data-video-for]');
-      for (const vid of videos) {
-        const url = vid.getAttribute('data-video-for');
-        const statusEl = document.querySelector(`[data-status-for="${CSS.escape(url)}"]`);
-        if (!url || vid.dataset.hydrated === '1') continue;
-        vid.dataset.hydrated = '1';
+    function renderShotBin() {
+      const bin = document.getElementById('shotBin');
+      const shots = state.latestCut?.shots || [];
+      document.getElementById('shotCountBadge').textContent = `${shots.length} SHOTS`;
+      if (!shots.length) {
+        bin.innerHTML = `<div class="mono" style="font-size:0.68rem; color:var(--text-3);">Shots appear here once planned.</div>`;
+        return;
+      }
+      bin.innerHTML = shots.map((s) => `
+        <div class="shot-bin-card" onclick="quickPrompt('Improve Shot ${s.id} (${escAttr(s.title)}): make lighting and framing sharper')">
+          <div class="shot-bin-top">
+            <span class="px-font" style="font-size:0.64rem; color:var(--honey);">S0${s.id}</span>
+            <span class="shot-badge">${esc(s.engine.replace('visuals_', ''))}</span>
+          </div>
+          <div style="font-size:0.75rem; font-weight:600; margin-top:4px;">${esc(s.title)}</div>
+          <div class="mono" style="font-size:0.62rem; color:var(--text-3); margin-top:2px;">${esc(s.motion)} → ${esc(s.transition)}</div>
+        </div>
+      `).join('');
+    }
 
+    function renderTimeline() {
+      const vLane = document.getElementById('tlVideoLane');
+      const aLane = document.getElementById('tlAudioLane');
+      const qLane = document.getElementById('tlQaLane');
+      const shots = state.latestCut?.shots || [];
+      if (!shots.length) return;
+
+      document.getElementById('tlDuration').textContent = `00:00:${String(shots.length * 5).padStart(2, '0')}:00`;
+      vLane.innerHTML = shots.map((s) => `
+        <div class="tl-clip ${s.engine.startsWith('visuals_') ? 'diagram' : ''}" style="flex:1;" title="${escAttr(s.title)}" onclick="quickPrompt('Retake Shot ${s.id} (${escAttr(s.title)})')">
+          <span>S0${s.id} ${esc(s.title.slice(0, 14))}</span>
+          <span style="opacity:0.7;">${esc(s.motion)}</span>
+        </div>
+      `).join('');
+      aLane.innerHTML = shots.map((s) => `
+        <div class="tl-clip audio" style="flex:1;">
+          <span>VO S0${s.id}</span>
+          <span style="opacity:0.75;">▁▃▆▄▇▃▁</span>
+        </div>
+      `).join('');
+      qLane.innerHTML = `
+        <div class="tl-clip" style="flex:1; border-color:var(--mint); background:var(--mint-dim);">
+          <span>VISION QA: ${esc(state.latestCut?.qaScore || 'VERIFIED')}</span>
+          <span>SRT LOCKED</span>
+        </div>
+      `;
+    }
+
+    function renderChat(scroll = false) {
+      const feed = document.getElementById('chatFeed');
+      if (!state.messages.length) {
+        feed.innerHTML = `<div class="chat-msg" style="color:var(--text-3);">
+          <div class="chat-meta"><span>DIRECTOR READY</span><span>v4.0</span></div>
+          Pick a template on the monitor or write your own film brief below.
+        </div>`;
+        return;
+      }
+      feed.innerHTML = state.messages.map((m) => {
+        const tm = new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        if (m.role === 'user') {
+          return `<div class="chat-msg user"><div class="chat-meta"><span>YOU</span><span>${tm}</span></div><div>${esc(m.display || m.content).replace(/\n/g, '<br/>')}</div></div>`;
+        }
+        if (m.error) {
+          return `<div class="chat-msg err"><div class="chat-meta"><span>ERROR</span><span>${tm}</span></div><div>${esc(m.error)}</div></div>`;
+        }
+        return `<div class="chat-msg"><div class="chat-meta"><span style="color:var(--honey);">DIRECTOR</span><span>${tm}</span></div><div class="md-lite">${m.content ? renderMd(m.content) : '<span class="mono" style="color:var(--honey);">Directing...</span>'}</div></div>`;
+      }).join('');
+      if (scroll) feed.scrollTop = feed.scrollHeight;
+    }
+
+    // =========================================================================
+    // BLOB MP4 HYDRATION & DOWNLOAD (BYPASSES media.pollinations.ai CSP)
+    // =========================================================================
+    async function hydrateVideos() {
+      for (const vid of document.querySelectorAll('video[data-video-for]')) {
+        const url = vid.getAttribute('data-video-for');
+        const st = document.querySelector(`[data-status-for="${CSS.escape(url)}"]`);
+        if (!url || vid.dataset.done === '1') continue;
+        vid.dataset.done = '1';
         try {
-          let objUrl = state.blobCache.get(url);
-          if (!objUrl) {
-            const res = await fetch(url);
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            const blob = await res.blob();
-            objUrl = URL.createObjectURL(new Blob([blob], { type: 'video/mp4' }));
-            state.blobCache.set(url, objUrl);
+          let obj = state.blobCache.get(url);
+          if (!obj) {
+            const r = await fetch(url);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            obj = URL.createObjectURL(new Blob([await r.blob()], { type: 'video/mp4' }));
+            state.blobCache.set(url, obj);
           }
-          vid.src = objUrl;
-          if (statusEl) statusEl.textContent = 'Ready · 24fps H.264 MP4';
-        } catch (err) {
-          // Fallback to direct source if CORS ever blocks Blob fetch
+          vid.src = obj;
+          if (st) st.textContent = 'READY · 24FPS H.264 MP4';
+        } catch (_) {
           vid.src = url;
-          if (statusEl) statusEl.textContent = 'Direct stream';
+          if (st) st.textContent = 'DIRECT STREAM';
         }
       }
     }
 
-    async function downloadBlobUrl(url, filename) {
+    async function downloadBlob(url, filename) {
       try {
-        let objUrl = state.blobCache.get(url);
-        if (!objUrl) {
-          const res = await fetch(url);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const blob = await res.blob();
-          objUrl = URL.createObjectURL(blob);
-          state.blobCache.set(url, objUrl);
+        let obj = state.blobCache.get(url);
+        if (!obj) {
+          const r = await fetch(url);
+          obj = URL.createObjectURL(await r.blob());
+          state.blobCache.set(url, obj);
         }
         const a = document.createElement('a');
-        a.href = objUrl;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
+        a.href = obj; a.download = filename; a.click();
         toast(`Downloading ${filename}`, 'ok');
       } catch (_) {
         window.open(url, '_blank', 'noopener');
@@ -2016,160 +1482,86 @@ Scenes:
     }
 
     // =========================================================================
-    // MARKDOWN RENDERER (SAFE + TABLES + CODE BLOCKS)
+    // MARKDOWN, STORAGE & UTILITIES
     // =========================================================================
-    function renderMarkdown(md) {
+    function renderMd(md) {
       const blocks = [];
-      let text = String(md).replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => {
-        const idx = blocks.length;
-        blocks.push(`<pre><code>${esc(code.replace(/\n$/, ''))}</code></pre>`);
-        return `@@BLK_${idx}@@`;
+      let s = String(md).replace(/```(\w*)\n([\s\S]*?)```/g, (_, _l, code) => {
+        const i = blocks.length;
+        blocks.push(`<pre>${esc(code.replace(/\n$/, ''))}</pre>`);
+        return `@@B${i}@@`;
       });
-
-      // Remove inline image markdown for contact sheet (rendered nicely in qa-sheet-thumb)
-      text = text.replace(/!\[Visual QA Contact Sheet\]\([^)]+\)/g, '');
-      text = esc(text);
-
-      const lines = text.split('\n');
-      const out = [];
-      let inUl = false;
-      let inTable = false;
-
-      const close = () => {
-        if (inUl) { out.push('</ul>'); inUl = false; }
-        if (inTable) { out.push('</tbody></table>'); inTable = false; }
-      };
-
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        if (/^@@BLK_\d+@@$/.test(line.trim())) { close(); out.push(line.trim()); continue; }
-
-        // Markdown table row
-        if (/^\|.+\|$/.test(line.trim())) {
-          if (inUl) { out.push('</ul>'); inUl = false; }
-          const cells = line.trim().slice(1, -1).split('|').map((c) => c.trim());
-          if (cells.every((c) => /^[-:]+$/.test(c))) continue;
-          if (!inTable) {
-            out.push('<table><thead><tr>' + cells.map((c) => `<th>${fmtInline(c)}</th>`).join('') + '</tr></thead><tbody>');
-            inTable = true;
-          } else {
-            out.push('<tr>' + cells.map((c) => `<td>${fmtInline(c)}</td>`).join('') + '</tr>');
-          }
-          continue;
-        }
-        if (inTable) { out.push('</tbody></table>'); inTable = false; }
-
-        const h3 = line.match(/^###\s+(.+)/);
-        if (h3) { close(); out.push(`<h3>${fmtInline(h3[1])}</h3>`); continue; }
-        const h2 = line.match(/^##\s+(.+)/);
-        if (h2) { close(); out.push(`<h2>${fmtInline(h2[1])}</h2>`); continue; }
-        const h1 = line.match(/^#\s+(.+)/);
-        if (h1) { close(); out.push(`<h1>${fmtInline(h1[1])}</h1>`); continue; }
-        const bq = line.match(/^&gt;\s?(.*)/);
-        if (bq) { close(); out.push(`<blockquote>${fmtInline(bq[1])}</blockquote>`); continue; }
-        const ul = line.match(/^\s*[-*]\s+(.+)/);
-        if (ul) {
-          if (!inUl) { out.push('<ul>'); inUl = true; }
-          out.push(`<li>${fmtInline(ul[1])}</li>`);
-          continue;
-        }
-        close();
-        if (line.trim()) out.push(`<p>${fmtInline(line)}</p>`);
-      }
-      close();
-
-      let html = out.join('\n');
-      blocks.forEach((b, i) => { html = html.replace(`@@BLK_${i}@@`, b); });
-      return html;
+      s = s.replace(/!\[Visual QA Contact Sheet\]\([^)]+\)/g, '');
+      s = esc(s);
+      const out = s.split('\n').map((line) => {
+        if (/^@@B\d+@@$/.test(line.trim())) return line.trim();
+        if (/^###\s+(.+)/.test(line)) return `<h3>${inl(line.slice(4))}</h3>`;
+        if (/^##\s+(.+)/.test(line)) return `<h2>${inl(line.slice(3))}</h2>`;
+        if (/^#\s+(.+)/.test(line)) return `<h1>${inl(line.slice(2))}</h1>`;
+        if (!line.trim()) return '';
+        return `<p>${inl(line)}</p>`;
+      }).join('');
+      return blocks.reduce((acc, b, i) => acc.replace(`@@B${i}@@`, b), out);
     }
 
-    function fmtInline(s) {
+    function inl(s) {
       return s
-        .replace(/`([^`]+)`/g, '<code class="inline">$1</code>')
+        .replace(/`([^`]+)`/g, '<code class="mono" style="color:var(--honey);">$1</code>')
         .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-        .replace(/\*([^*]+)\*/g, '<em>$1</em>')
         .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
         .replace(/(^|[^"'>])(https?:\/\/[^\s<]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
     }
 
-    // =========================================================================
-    // STORAGE, EXPORT & UTILITIES
-    // =========================================================================
-    function loadMessages() {
+    function loadState() {
       try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_MESSAGES) || '[]');
-        if (Array.isArray(saved)) state.messages = saved;
+        const d = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+        if (Array.isArray(d.messages)) state.messages = d.messages;
+        if (d.latestCut) state.latestCut = d.latestCut;
       } catch (_) {}
-      setTimeout(hydrateAllVideos, 80);
     }
 
-    function saveMessages() {
-      try { localStorage.setItem(STORAGE_MESSAGES, JSON.stringify(state.messages)); } catch (_) {}
+    function saveState() {
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify({ messages: state.messages, latestCut: state.latestCut }));
+      } catch (_) {}
     }
 
     function resetSession() {
       if (state.busy) abortRun();
       state.messages = [];
-      saveMessages();
-      renderFeed();
-      toast('Started a fresh session.');
+      state.latestCut = null;
+      saveState();
+      renderAll();
+      toast('Fresh studio session ready.');
     }
 
     function exportSession() {
       if (!state.messages.length) return toast('Nothing to export yet.');
-      const md = state.messages
-        .map((m) => `## ${m.role === 'user' ? 'Brief' : 'Polli-Video-Director'}\n\n${m.content || m.error || ''}`)
-        .join('\n\n---\n\n');
-      const url = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `polli-video-director-${new Date().toISOString().slice(0, 10)}.md`;
-      a.click();
-      URL.revokeObjectURL(url);
+      const md = state.messages.map((m) => `## ${m.role === 'user' ? 'Brief' : 'Director'}\n\n${m.content || m.error || ''}`).join('\n\n---\n\n');
+      const u = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
+      const a = document.createElement('a'); a.href = u; a.download = 'polli-director-session.md'; a.click();
+      URL.revokeObjectURL(u);
     }
 
-    function copyMsg(id) {
-      const m = state.messages.find((x) => x.id === id);
-      if (!m?.content) return;
-      navigator.clipboard?.writeText(m.content).then(() => toast('Copied response.', 'ok'));
-    }
+    function openLightbox(url) { document.getElementById('lightboxImg').src = url; document.getElementById('lightbox').classList.add('open'); }
+    function closeLightbox() { document.getElementById('lightbox').classList.remove('open'); }
 
-    function openLightbox(url) {
-      document.getElementById('lightboxImg').src = url;
-      document.getElementById('lightbox').classList.add('open');
-    }
-
-    function closeLightbox() {
-      document.getElementById('lightbox').classList.remove('open');
-      document.getElementById('lightboxImg').src = '';
-    }
-
-    function formatHttpError(status, body) {
-      let msg = '';
-      try {
-        const j = JSON.parse(body);
-        msg = j.error?.message || j.message || '';
-      } catch (_) {
-        msg = body.slice(0, 160);
-      }
-      if (status === 401) return `Authentication expired or invalid (401). Reconnect your Pollinations account. ${msg}`;
-      if (status === 402) return `Insufficient Pollen balance (402). Top up in your Pollinations account menu. ${msg}`;
-      if (status === 429) return `Rate limited (429). Wait a few seconds and retry. ${msg}`;
-      return `HTTP ${status}: ${msg || 'Request failed.'}`;
+    function fmtErr(st, body) {
+      let m = ''; try { const j = JSON.parse(body); m = j.error?.message || j.message || ''; } catch (_) { m = body.slice(0, 140); }
+      if (st === 401) return `Reconnect with Pollinations (401). ${m}`;
+      if (st === 402) return `Insufficient Pollen balance (402). ${m}`;
+      return `HTTP ${st}: ${m || 'Request failed.'}`;
     }
 
     function toast(msg, kind = '') {
-      const stack = document.getElementById('toastStack');
       const el = document.createElement('div');
       el.className = `toast ${kind}`;
       el.textContent = msg;
-      stack.appendChild(el);
-      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 3200);
+      document.getElementById('toasts').appendChild(el);
+      setTimeout(() => el.remove(), 3200);
     }
 
-    function esc(s) {
-      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    }
+    function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     function escAttr(s) { return esc(s).replace(/'/g, '&#39;'); }
   </script>
 </body>

@@ -586,3 +586,30 @@ test("v2.4 MAI Image 2.7 Flash always receives >=768px multiple-of-16 dimensions
         }
     }
 });
+
+test("v4.0 long-form (--duration=5m) spawns parallel chapter subagents and auto-routes to computer:bash", async () => {
+    const { agent } = await loadAgent();
+    const rt = createMockRuntime();
+    const res = await agent({
+        request: new Request("https://agent.local/v1/responses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+                input: "Create a 5 minute documentary on solar sails --image-only --duration=5m",
+                stream: false,
+            }),
+        }),
+        pollinations: rt.pollinations,
+        mcp: rt.mcp,
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    const text = json.output[0].content[0].text;
+    // Multiple parallel planner calls for chapters
+    const plannerCalls = rt.chatCalls.filter((c) => !Array.isArray(c.body.messages?.find((m) => m.role === "user")?.content));
+    assert.ok(plannerCalls.length >= 2, `Expected >=2 parallel chapter sub-director calls, got ${plannerCalls.length}`);
+    // Auto heavy-edit must route through computer:bash
+    const heavyCalls = rt.mcpCalls.filter((c) => c.server === "computer" && c.tool === "bash" && String(c.args.command || "").includes("heavy_cut.mp4"));
+    assert.ok(heavyCalls.length >= 1, "Expected auto heavy-edit routing to computer:bash for 5m film");
+    assert.match(text, /\[SUBAGENT\]/);
+});
