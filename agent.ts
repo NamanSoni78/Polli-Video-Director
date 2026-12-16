@@ -53,7 +53,7 @@ const VID_H3="minimax/minimax-h3";
 const DEF_TTS="microsoft/mai-voice-2.1-flash";
 const FB_TTS="openai/tts-1";
 const DEF_MUS="elevenlabs/music-v2";
-const FF_LIM=1024;
+const FF_LIM=1024;const AF="aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo";
 const FPS=24;
 const SUB_STYLES=["none","cinematic","youtube_bold","neon_box","minimal_lower","karaoke_gold"] as const;
 const DIMS:Record<AspectKey,{w:number;h:number;size:string;maiSize:string}>={
@@ -256,7 +256,7 @@ const prefLine=Object.keys(prefs).length?`
 Studio defaults (use ONLY if calling plan_video/produce_video): ${JSON.stringify(prefs)}`:"";
 const dsLine=designSpec?`
 Active DESIGN.md: ${designSpec.slice(0, 220)}`:"";
-const sys=`You are Polli-Video-Director v7.0, an autonomous AI Film Director (GPT-6.1 Terra). On EVERY message, decide freely:
+const sys=`You are Polli-Video-Director v7.3, an autonomous AI Film Director (GPT-6.1 Terra). On EVERY message, decide freely:
 - Reply directly (no tool) to chat, teach, brainstorm, or ask clarifying questions.
 - Call get_session_links when asked for video/MP4/subtitle links.
 - Call web_search (Exa) to look up live facts/news.
@@ -304,13 +304,10 @@ if(name==="save_design_spec"){
 const md=String(a.markdown||"").trim();
 const title=String(a.title||"Channel DESIGN.md");
 emit(`> [AGENT:DESIGN] Drafted reusable DESIGN.md: ${title}
-
 ### ${title}
-
 \`\`\`design-md
 ${md}
 \`\`\`
-
 Click **Apply to DESIGN.md** to lock this flavor into your studio, or tell me what to tweak!`);
 return{action:"reply",text:"",modelUsed:usedModel};
 }
@@ -393,7 +390,7 @@ const voiceRule=opts.voice==="auto"
 :`Use voice "${opts.voice}" (you may still vary audioSpeed 0.92-1.2 and audioVolume 0.9-1.15 for energy).`;
 const designRule=opts.designSpec?`\nUSER DESIGN.md SPEC (FOLLOW STRICTLY):\n${opts.designSpec.slice(0, 1200)}`:"";
 const researchRule=resCtx?`\nLIVE EXA WEB RESEARCH FACTS (GROUND SCRIPT IN THESE):\n${resCtx.slice(0, 1800)}`:"";
-const sys=`You are Polli-Video-Director v7.0 (YouTube-grade Director & Editor). Return ONLY valid JSON:
+const sys=`You are Polli-Video-Director v7.3 (YouTube-grade Director & Editor). Return ONLY valid JSON:
 {"title":"Title","styleBible":"Visual aesthetic","aspect":"${opts.aspect}","voice":"${opts.voice}","subStyle":"${opts.subStyle}","subPos":"${opts.subPos}","subSize":"${opts.subSize}","musicPrompt":"Instrumental mood","shots":[{"id":1,"engine":"ai_image|visuals_chart|visuals_diagram|visuals_table|ai_video","videoTier":"hero|fast","title":"2-5 words","narration":"8-22 words","caption":"Punchy subtitle","durationSec":4.5,"voice":"en-US-Harper","audioSpeed":1.05,"audioVolume":1.0,"grade":"clean|warm_cinema|teal_orange|noir|vibrant","visualPrompt":"Rich prompt (omit for visuals_*)","pipPrompt":"Optional PiP inset prompt for YouTube explainers","pipPos":"top_right|bottom_right|top_left","chartSpec":{},"mermaidSource":"Mermaid <=5 nodes","tableData":{"title":"","headers":[],"rows":[]},"motion":"dolly_push|zoom_in|zoom_out|pan_left|pan_right|tilt_up|tilt_down|ken_burns_diag|dramatic_punch|handheld_drift|static","transition":"fade|dissolve|wipeleft|wiperight|slideright|slideleft|smoothleft|smoothright|circleopen|zoomin|cut"}]}
 Rules: Plan exactly ${opts.shotCount} cohesive shots. ${engineRule} ${voiceRule} Vary durationSec intentionally (2-3s punchy B-roll beats, 4-7s explainer beats). Vary motion & transitions; set visuals_* motion="static". Crisp Mermaid <=5 nodes.${designRule}${researchRule}`;
 const{data,modelUsed}=await chatJson<ProdPlan>(polli,PLAN_M,[{role:"system",content:sys},{role:"user",content:opts.cleanPrompt}],usage,sig);
@@ -413,7 +410,7 @@ narration:s.narration||`Scene ${i + 1} exploring ${opts.cleanPrompt}.`,
 caption:s.caption||s.narration||s.title||`Shot ${i + 1}`,
 visualPrompt:s.visualPrompt,chartSpec:s.chartSpec,mermaidSource:s.mermaidSource,tableData:s.tableData,
 motion:s.motion||(isVis?"static":motions[i % motions.length]),
-transition:(["fade","dissolve","wipeleft","wiperight","slideright","slideleft","smoothleft","smoothright","circleopen","zoomin","cut"].includes(s.transition)?s.transition:"fade") as TransStyle,
+transition:(["fade","dissolve","wipeleft","wiperight","slideright","slideleft","smoothleft","smoothright","circleopen","zoomin","cut"].includes(s.transition)?s.transition:"fade")as TransStyle,
 fitMode:opts.qaDrill&&isVis?"cover":isVis?"contain":"cover",
 brightness:opts.qaDrill&&i===0?-0.35:0,contrast:1.0,
 durationSec:typeof s.durationSec==="number"&&s.durationSec>=1.5&&s.durationSec<=18?Number(s.durationSec.toFixed(2)):undefined,
@@ -492,7 +489,7 @@ return mcpUrl(r);
 }
 async function probeDur(mcp:MFn,url:string,costs:CostEntry[],label:string,sig:AbortSignal){
 const r=await mcp("ffmpeg","probeMedia",{source:url},sig);
-costs.push({stage:"Probe",resource:"ffmpeg:probeMedia",tier:"quest",usd:0.00003,note:label});
+costs.push({stage:"Probe",resource:"ffmpeg:probeMedia",tier:"quest",usd:0.00003});
 try{
 const i=JSON.parse(mcpText(r))as{format?:{duration?:string|number};duration?:string|number;streams?:Array<{codec_type?:string;duration?:string|number;width?:number;height?:number}>};
 const p=Number(i.format?.duration??i.duration??i.streams?.[0]?.duration??5);
@@ -556,18 +553,19 @@ const{w,h}=DIMS[plan.aspect];
 const sw=Math.round((w * 1.16)/ 2)* 2,sh=Math.round((h * 1.16)/ 2)* 2;
 const lines:string[]=[];
 const shotDurs=assets.map((a)=>{
-const sp=a.shot.audioSpeed??1.0;
-const effAudio=a.audDur / sp;
+const sp=Math.min(1.6,Math.max(0.65,Number(a.shot.audioSpeed)||1.0));
+const safeAud=Number.isFinite(a.audDur)&&a.audDur>0.2?a.audDur:4.5;
+const effAudio=safeAud / sp;
 return a.shot.durationSec?Math.max(1.8,Number(Math.max(a.shot.durationSec,effAudio + 0.15).toFixed(2))):Math.max(2.5,Number((effAudio + 0.5).toFixed(2)));
 });
-let elapsed=shotDurs[0];
+let elapsed=shotDurs[0],prevOff=0;
 const starts=[0],mids=[Number((shotDurs[0] * 0.5).toFixed(2))];
 const xfades:Array<{idx:number;td:number;offset:number;tr:TransStyle}>=[];
 for(let i=1;i<assets.length;i++){
 const tr=assets[i].shot.transition||"fade";
 const td=tr==="cut"?0.04:Math.min(trDur,shotDurs[i - 1] * 0.28,shotDurs[i] * 0.28);
-const offset=Math.max(0.2,Number((elapsed - td).toFixed(2)));
-const okTr=new Set(["fade","dissolve","wipeleft","wiperight","slideright","slideleft","smoothleft","smoothright","circleopen","zoomin"]);xfades.push({idx:i,td,offset,tr:(tr==="cut"||!okTr.has(tr)?"fade":tr) as TransStyle});
+const offset=Math.max(prevOff + 0.2,Number((elapsed - td).toFixed(2)));prevOff=offset;
+const okTr=new Set(["fade","dissolve","wipeleft","wiperight","slideright","slideleft","smoothleft","smoothright","circleopen","zoomin"]);xfades.push({idx:i,td,offset,tr:(tr==="cut"||!okTr.has(tr)?"fade":tr)as TransStyle});
 starts.push(offset);mids.push(Number((offset + shotDurs[i] * 0.5).toFixed(2)));
 elapsed=offset + shotDurs[i];
 }
@@ -596,10 +594,10 @@ lines.push(`[${pipIdx}:v]scale=${pw}:-2,pad=iw+6:ih+6:3:3:color=#f2c14e,loop=loo
 lines.push(`[${baseTag}][pip${i}]overlay=${posExpr}:shortest=1,format=yuv420p[v${i}]`);
 }
 const delayMs=Math.round((starts[i] + 0.1)* 1000);
-const sp=a.shot.audioSpeed??1.0,vol=a.shot.audioVolume??1.0;
-const atempo=sp!==1.0?`,atempo=${sp.toFixed(2)}`:"";
-const volF=vol!==1.0?`,volume=${vol.toFixed(2)}`:"";
-lines.push(`[${aIdx}:a]aresample=44100,aformat=channel_layouts=stereo${atempo}${volF},adelay=${delayMs}|${delayMs},asetpts=PTS-STARTPTS[a${i}]`);
+const sp=Math.min(1.6,Math.max(0.65,Number(a.shot.audioSpeed)||1.0)),vol=Math.min(2.0,Math.max(0.2,Number(a.shot.audioVolume)||1.0));
+const atempo=Math.abs(sp - 1.0)>0.02?`,atempo=${sp.toFixed(2)}`:"";
+const volF=Math.abs(vol - 1.0)>0.02?`,volume=${vol.toFixed(2)}`:"";
+lines.push(`[${aIdx}:a]aresample=44100:async=1,${AF}${atempo}${volF},adelay=${delayMs}|${delayMs},asetpts=PTS-STARTPTS[a${i}]`);
 }
 let curV="v0";
 for(const st of xfades){
@@ -611,13 +609,14 @@ if(assets.length===1)lines.push(`[v0]copy[vchain]`);
 lines.push(`color=c=#f2c14e:s=${w}x4:r=${FPS}:d=${totalDur.toFixed(2)}[pbar]`);
 const subStep=burnAss?`,ass=subtitles.ass`:"";
 lines.push(`[vchain][pbar]overlay=x='-W+(W*t/${totalDur.toFixed(2)})':y=H-4:shortest=1${subStep},format=yuv420p[vout]`);
-if(assets.length===1)lines.push(`[a0]apad=whole_dur=${totalDur.toFixed(2)},atrim=0:${totalDur.toFixed(2)},loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100[narration]`);
-else lines.push(`${assets.map((_, i) => `[a${i}]`).join("")}amix=inputs=${assets.length}:duration=longest:normalize=0,apad=whole_dur=${totalDur.toFixed(2)},atrim=0:${totalDur.toFixed(2)},loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100[narration]`);
+const safeLim=`acompressor=threshold=-18dB:ratio=3:attack=10:release=120,alimiter=limit=0.95,${AF}`;
+if(assets.length===1)lines.push(`[a0]apad=whole_dur=${totalDur.toFixed(2)},atrim=0:${totalDur.toFixed(2)},${safeLim}[narration]`);
+else lines.push(`${assets.map((_, i) => `[a${i}]`).join("")}amix=inputs=${assets.length}:duration=longest:normalize=0,apad=whole_dur=${totalDur.toFixed(2)},atrim=0:${totalDur.toFixed(2)},${safeLim}[narration]`);
 if(musicIdx!==null){
 const fo=Math.max(0.5,Number((totalDur - 1.5).toFixed(2)));
-lines.push(`[${musicIdx}:a]aresample=44100,aformat=channel_layouts=stereo,aloop=loop=-1:size=2e+09,atrim=0:${totalDur.toFixed(2)},volume=0.14,afade=t=in:st=0:d=1.0,afade=t=out:st=${fo}:d=1.5[bgm]`);
-lines.push(`[narration][bgm]amix=inputs=2:duration=first:dropout_transition=2,aresample=44100[aout]`);
-}else lines.push(`[narration]acopy[aout]`);
+lines.push(`[${musicIdx}:a]aresample=44100:async=1,${AF},aloop=loop=-1:size=2646000,atrim=0:${totalDur.toFixed(2)},volume=0.14,afade=t=in:st=0:d=1.0,afade=t=out:st=${fo}:d=1.5[bgm]`);
+lines.push(`[narration][bgm]amix=inputs=2:duration=first:normalize=0:dropout_transition=2,alimiter=limit=0.95,${AF}[aout]`);
+}else lines.push(`[narration]${AF}[aout]`);
 const srt=assets.map((a,i)=>{
 const st=starts[i] + 0.1,en=Math.min(totalDur - 0.05,starts[i] + shotDurs[i] - 0.15);
 return `${i + 1}\n${fmtSrt(st)} --> ${fmtSrt(Math.max(st + 0.4, en))}\n${a.shot.caption || a.shot.narration}\n`;
@@ -661,7 +660,7 @@ const bash=[
 "set -e","command -v ffmpeg >/dev/null 2>&1 || exit 42","cd /workspace/polli-director",
 `node -e 'const fs=require("fs");const s=JSON.parse(fs.readFileSync("sources.json","utf8"));Promise.all(s.map(async(u,i)=>{for(let a=0;a<2;a++){const r=await fetch(u);if(r.ok){fs.writeFileSync("in_"+i,Buffer.from(await r.arrayBuffer()));return;}}throw new Error("Fetch failed: "+u);})).catch(e=>{console.error(e);process.exit(1);})'`,
 `INPUTS=""; for i in $(seq 0 ${sources.length - 1}); do INPUTS="$INPUTS -i in_$i"; done`,
-`ffmpeg -y $INPUTS -filter_complex_script filtergraph.txt -map "[vout]" -map "[aout]" -c:v libx264 -preset veryfast -crf 22 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart heavy_cut.mp4`,
+`(ffmpeg -y $INPUTS -filter_complex_script filtergraph.txt -map "[vout]" -map "[aout]" -c:v libx264 -preset veryfast -crf 22 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart heavy_cut.mp4 || (sed 's/,ass=subtitles\.ass//g' filtergraph.txt > fg_noass.txt && ffmpeg -y $INPUTS -filter_complex_script fg_noass.txt -map "[vout]" -map "[aout]" -c:v libx264 -preset veryfast -crf 22 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart heavy_cut.mp4))`,
 "assets publish /workspace/polli-director/heavy_cut.mp4",
 ].join(" && ");
 const compUrl=mcpUrl(await mcp("computer","bash",{command:bash},sig));
@@ -714,12 +713,10 @@ return{review:{pass:Boolean(data.pass),score:Number(data.score)||8,summary:data.
 }
 function buildHelp():string{
 return [
-"# Polli-Video-Director v7.0",
-"Dynamic GPT-6.1 Terra AI Film Director with **Exa Web Search**, **MAI Image 2.7 Flash**, **MAI Voice 2.1 Flash** (Auto multi-voice), **ASS Burned-In Subtitles**, **PiP**, **Auto Heavy Computer MCP**, and **Parallel Chapter Subagents** (up to 30m).",
-"- **Image-Only Budget Mode (Default `--image-only`)**: Zero paid video models (~$0.015/video). 11 camera motions + 11 transitions.",
-"- **Dry-Run (`--dry-run`)**: Storyboard + cost estimate (~$0.0003) before rendering.",
-"- **AI Video (`--mode=video`, Paid Opt-In)**: `minimax/minimax-h3` + `alibaba/wan-2.2-fast`.",
-"- **Flags**: `--mode=image-only|hybrid|video` · `--dry-run` · `--aspect=16:9|9:16|1:1` · `--voice=auto|harper|priya|dhruv|arjun|kavya` · `--shots=2..60` · `--duration=15s..30m` · `--heavy-edit=auto|on|off` · `--subtitles=none|cinematic|youtube_bold|neon_box|minimal_lower|karaoke_gold` · `--sub-pos=bottom|center|top` · `--sub-size=sm|md|lg` · `--research=<query>` · `--music`",
+"# Polli-Video-Director v7.3",
+"Autonomous GPT-6.1 Terra Director: Exa Search, MAI Image 2.7 Flash & Voice (Auto multi-voice), ASS Subtitles, PiP, Dynamic Mode, 1-6 Subagents (up to 30m).",
+"- **Image-Only Budget Mode (Default `--image-only`)**: $0 paid video models (~$0.015/video). 11 camera motions + 11 transitions.",
+"- **Flags**: `--mode=image-only|dynamic|video` · `--dry-run` · `--aspect=16:9|9:16|1:1` · `--voice=auto|harper|priya|dhruv` · `--shots=2..60` · `--duration=15s..30m` · `--heavy-edit=auto|on|off` · `--subtitles=none|cinematic|youtube_bold|neon_box|minimal_lower|karaoke_gold` · `--sub-pos=bottom|center|top` · `--sub-size=sm|md|lg` · `--research=<q>` · `--music`",
 ].join("\n");
 }
 const baseResp=(model:string)=>({id:`resp_${crypto.randomUUID()}`,object:"response",created_at:Math.floor(Date.now()/ 1000),model,status:"in_progress",error:null as{message:string;type:string}|null,incomplete_details:null,output:[] as unknown[],usage:{input_tokens:0,output_tokens:0,total_tokens:0}});
@@ -745,7 +742,7 @@ if(dec?.action==="get_session_links"){emit(fmtLinks(conv.allAsst));return usage;
 if(dec?.action==="plan_video"){opts=applyArgs(opts,dec.args,true);subBrief=dec.subBrief;resCtx=dec.resCtx;}
 else if(dec?.action==="produce_video"){opts=applyArgs(opts,dec.args,false);subBrief=dec.subBrief;resCtx=dec.resCtx;}
 else if(/\?|\b(how|what|why|design\.md|style guide|explain|help)\b/i.test(cleanLatest)&&!/\b(make|create|generate|render|produce) (a |me a )?(video|film|short|reel|trailer)\b/i.test(cleanLatest)){
-emit("Tell me what kind of video, style guide, or research you want to work on — I can brainstorm, search the live web, draft a DESIGN.md, delegate specialist subagents, or render a full YouTube-ready cut.");
+emit("Tell me what you want to create — I can brainstorm, search the web, draft a DESIGN.md, delegate subagents, or render a video.");
 return usage;
 }
 }
@@ -755,19 +752,19 @@ const modeLabel=opts.mode==="dynamic"?"Dynamic Mode (AI Chooses MAI Image 2.7 Fl
 emit(`## Polli-Video-Director — ${opts.dryRun ? "Dry-Run Blueprint" : "Production Run"}\n\n**Brief:** ${opts.cleanPrompt.length>180?opts.cleanPrompt.slice(0,177)+"...":opts.cleanPrompt}\n**Mode:** ${modeLabel} · **Aspect:** ${opts.aspect} · **Voice:** \`${opts.voice}\`${opts.subStyle !== "none" ? ` · **Subtitles:** \`${opts.subStyle}\` (${opts.subPos}/${opts.subSize})`:""}${opts.hasMusic?" · **Music:** enabled":""}\n\n`);
 if (opts.resQ) {
 const rq = opts.resQ === "auto" ? opts.cleanPrompt.slice(0, 120) : opts.resQ;
-log(`[EXA] Searching live web for:${rq}`); emit(`> [EXA] Researching live web: "${rq}"...\n`);
+log(`[EXA] Searching live web for:${rq}`); emit(`>[EXA] Researching live web:"${rq}"...\n`);
 resCtx = `${resCtx}\n${await exaSearch(mcp,rq,costs,sig)}`.trim();
 }
 log("Stage 1: Planning multi-shot script with GPT-6.1 Terra...");
 const chapters = opts.tgtDur >= 90 ? Math.min(6, Math.max(2, Math.ceil(opts.tgtDur / 60))) : 1;
 let plan:ProdPlan, plannerModel: string;
 if (chapters > 1) {
-const sm = `[SUBAGENT] Long-form target (${opts.tgtDur}s, max 30m): spawning ${chapters} parallel GPT-6.1 Terra chapter sub-directors...`;
-log(sm); emit(`> ${sm}\n\n`);
+const sm = `[SUBAGENT] Long-form target(${opts.tgtDur}s,max 30m):spawning ${chapters}parallel GPT-6.1 Terra chapter sub-directors...`;
+log(sm); emit(`>${sm}\n\n`);
 const cps = await Promise.all(Array.from({ length: chapters }, (_, ci) => {
 const pA = Math.round((ci / chapters) * 100), pB = Math.round(((ci + 1) / chapters) * 100);
-const act = ci === 0 ? "ACT 1 ONLY (0%-50% Opening & Setup — NO ending/outro)" : ci === chapters - 1 ? "FINAL ACT ONLY (Climax & Outro — DO NOT repeat opening/intro)" : `MIDDLE ACT ${ci + 1}/${chapters} (${pA}%-${pB}% ONLY — NO intro/outro repeat)`;
-return planProd(pollinations, { ...opts, shotCount: Math.max(2, Math.min(8, Math.ceil(opts.shotCount / chapters))), cleanPrompt: `${opts.cleanPrompt}\n[STRICT SEGMENT ${ci + 1}/${chapters}: ${act}]` }, [resCtx, subBrief].filter(Boolean).join("\n\n"), usage, sig);
+const act = ci === 0 ? "ACT 1 ONLY (0%-50% Opening & Setup — NO ending/outro)" : ci === chapters - 1 ? "FINAL ACT ONLY (Climax & Outro — DO NOT repeat opening/intro)" : `MIDDLE ACT ${ci + 1}/${chapters}(${pA}%-${pB}% ONLY — NO intro/outro repeat)`;
+return planProd(pollinations, { ...opts, shotCount: Math.max(2, Math.min(8, Math.ceil(opts.shotCount / chapters))), cleanPrompt: `${opts.cleanPrompt}\n[STRICT SEGMENT ${ci + 1}/${chapters}:${act}]` }, [resCtx, subBrief].filter(Boolean).join("\n\n"), usage, sig);
 }));
 plannerModel = cps[0].modelUsed;
 plan = { ...cps[0].plan, shots: cps.flatMap((c) => c.plan.shots).slice(0, 60).map((s, idx) => ({ ...s, id: idx + 1 })) };
@@ -778,7 +775,7 @@ plan = s.plan; plannerModel = s.modelUsed;
 }
 costs.push({stage:"Planning",resource:`chat:${plannerModel}`, tier:"quest",usd: 0.0003 });
 log(`Planned "${plan.title}"(${plan.shots.length}shots)via ${plannerModel}.`);
-emit(`### 1. Shot Plan: *${plan.title}*\n${plan.shots.map((s)=>`- **Shot ${s.id}** (\`${s.engine}\`, \`${s.motion}\` → \`${s.transition}\`): ${s.title}`).join("\n")}\n\n`);
+emit(`### 1. Shot Plan:*${plan.title}*\n${plan.shots.map((s)=>`- **Shot ${s.id}** (\`${s.engine}\`, \`${s.motion}\` → \`${s.transition}\`): ${s.title}`).join("\n")}\n\n`);
 if (opts.dryRun) {
 const estQ = 0.0003 + plan.shots.length * 0.0004 + plan.shots.filter((s) => s.engine === "ai_image").length * 0.005 + 0.002;
 const estP = (opts.mode === "video" ? plan.shots.filter((s) => s.engine === "ai_video").reduce((sum, s) => sum + pickVidModel(s, opts).costUsd, 0) : 0) + (opts.hasMusic ? Math.min(30, plan.shots.length * 6) * 0.0025 : 0);
@@ -786,7 +783,7 @@ emit([`### 2. Dry-Run Cost Estimate(No Media Rendered Yet)`, `|Tier|Estimated Fu
 return usage;
 }
 log("Stage 2: Generating visuals & MAI Voice narration in parallel...");
-emit(`> Stage 2: Generating ${plan.shots.length} visuals (${opts.imageModel}) & MAI Voice narration (batched)...\n`);
+emit(`>Stage 2:Generating ${plan.shots.length}visuals(${opts.imageModel})&MAI Voice narration(batched)...\n`);
 const assetsP = (async () => {
 const out: ShotAsset[] = [];
 for (let bi = 0; bi < plan.shots.length; bi += 3) {
@@ -795,13 +792,13 @@ const done = await Promise.all(batch.map(async (shot): Promise<ShotAsset> => {
 const [vis, aud, pip] = await Promise.all([
 genShotVis(mcp, shot, plan, opts, costs, sig),
 genNarr(mcp, shot, opts, costs, sig),
-shot.pipPrompt ? genImage(mcp, `${shot.pipPrompt}. ${plan.styleBible}`, "16:9", opts, `Shot ${shot.id} PiP`, costs, sig).then((x) => x.url).catch(() => undefined) : Promise.resolve(undefined),
+shot.pipPrompt ? genImage(mcp, `${shot.pipPrompt}. ${plan.styleBible}`, "16:9", opts, `Shot ${shot.id}PiP`, costs, sig).then((x) => x.url).catch(() => undefined) : Promise.resolve(undefined),
 ]);
 const ap = await probeDur(mcp, aud, costs, `shot-${shot.id}-audio`, sig).catch(() => ({ durationSec: shot.durationSec || 4.5 }));
 return { shot, visualUrl: vis.url, pipUrl: pip, audioUrl: aud, audDur: ap.durationSec, isVideo: vis.isVideo, modelUsed: vis.modelUsed };
 }));
 out.push(...done);
-emit(`> [STAGE 2] Ready: ${out.length}/${plan.shots.length} shots (visual + voice locked)\n`);
+emit(`>[STAGE 2] Ready:${out.length}/${plan.shots.length}shots(visual + voice locked)\n`);
 }
 return out;
 })();
@@ -817,13 +814,13 @@ const totalInputs = assets.reduce((c, a) => c + 2 + (a.pipUrl ? 1 : 0), 0);
 const musicIdx = musicUrl ? totalInputs : null;
 const burnAss = plan.subStyle !== "none";
 let comp = buildFg(assets, plan, musicIdx, td, burnAss);
-const s3 = `Stage 3: Compositing Cut v1 (${comp.totalDurationSec}s @ ${FPS}fps, heavy-edit=${opts.heavyMode}${burnAss?`, ASS=${plan.subStyle}`:""})...`;
-log(s3); emit(`> ${s3}\n`);
+const s3 = `Stage 3:Compositing Cut v1(${comp.totalDurationSec}s @ ${FPS}fps,heavy-edit=${opts.heavyMode}${burnAss?`, ASS=${plan.subStyle}`:""})...`;
+log(s3); emit(`>${s3}\n`);
 const cut = await renderCut(mcp, assets, musicUrl, comp.filtergraph, comp.srt, comp.ass, costs, "Cut v1", sig, opts);
 const p1 = await probeDur(mcp, cut.videoUrl, costs, "cut-v1.mp4", sig);
 log(`Cut v1 rendered via ${cut.usedComp?"computer:bash":"ffmpeg:runFfmpeg"}:${cut.videoUrl}(${p1.durationSec.toFixed(2)}s).`);
 log("Stage 4: Running GPT-6.1 Terra 6-point Vision QA...");
-emit(`> Stage 4: Running GPT-6.1 Terra 6-point Vision QA inspection...\n\n`);
+emit(`>Stage 4:Running GPT-6.1 Terra 6-point Vision QA inspection...\n\n`);
 let sheetUrl = await extractSheet(mcp, cut.videoUrl, assets.length, p1.durationSec, costs, sig);
 const { review: qa1, modelUsed: vm } = await runQa(pollinations, sheetUrl, plan, p1, comp.totalDurationSec, usage, sig);
 costs.push({stage:"Visual QA",resource:`vision:${vm}`, tier:"quest",usd: 0.0004 });

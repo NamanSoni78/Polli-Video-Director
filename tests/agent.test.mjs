@@ -526,7 +526,7 @@ test("v2.2 FFmpeg filtergraph uses 24fps, ultrafast preset, and 44100 Hz resampl
     assert.ok(mp4Render, "Expected MP4 render call");
     assert.ok(mp4Render.args.args.includes("ultrafast"), "Expected -preset ultrafast");
     assert.match(text, /fps=24/);
-    assert.match(text, /loudnorm=I=-16:TP=-1\.5:LRA=11,aresample=44100/);
+    assert.match(text, /acompressor=threshold=-18dB.*alimiter=limit=0\.95,aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo/);
     assert.match(text, /curl -L -o/);
 });
 
@@ -797,7 +797,7 @@ test("v6.0 ASS burned-in subtitles (youtube_bold/center/lg) + Picture-in-Picture
     const customPollinations = async (urlPath, init = {}) => {
         const body = JSON.parse(init.body || "{}");
         const sys = String(body.messages?.[0]?.content || "");
-        if (sys.includes("Polli-Video-Director v7.0")) {
+        if (sys.includes("Polli-Video-Director v7.3")) {
             return Response.json({
                 choices: [{
                     message: {
@@ -855,7 +855,7 @@ test("v6.0 DESIGN.md [Design Spec: ...] tag is injected into planner prompt and 
     const customPollinations = async (urlPath, init = {}) => {
         const body = JSON.parse(init.body || "{}");
         const sys = String(body.messages?.[0]?.content || "");
-        if (sys.includes("Polli-Video-Director v7.0") && sys.includes("Cyberpunk amber noir")) {
+        if (sys.includes("Polli-Video-Director v7.3") && sys.includes("Cyberpunk amber noir")) {
             seenDesignInPlanner = true;
         }
         return rt.pollinations(urlPath, init);
@@ -1076,7 +1076,7 @@ test("v7.1 ASS subtitles strip {} braces, wrap 9:16 lines, and invalid xfade tra
     const customPollinations = async (urlPath, init = {}) => {
         const body = JSON.parse(init.body || "{}");
         const sys = String(body.messages?.[0]?.content || "");
-        if (sys.includes("Polli-Video-Director v7.0")) {
+        if (sys.includes("Polli-Video-Director v7.3")) {
             return Response.json({
                 choices: [{
                     message: {

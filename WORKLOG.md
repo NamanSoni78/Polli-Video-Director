@@ -60,3 +60,8 @@
 - Added **Dynamic Mode (`mode=dynamic`)** where AI decides shot-by-shot between MAI Image 2.7 Flash vs AI Video (`minimax-h3`/`wan-2.2-fast`), removed Dry-Run from Studio Engine, and added **`Auto`** default Target Length.
 - Replaced the static Studio hero block with a **Dynamic Live Agent Activity Canvas** showing real-time agent decisions, Exa research, live **Subagent Squad cards (up to 6)**, and 1-click **"Apply to DESIGN.md"**.
 - Deployed v7.0 Studio live to `https://polli-video-director.pollinations.app`.
+
+## 2026-12-15 — v7.3 FFmpeg AAC `NaN/+-Inf` Bugbounty & Studio Error Preservation
+- **Fixed FFmpeg AAC `Input contains (near) NaN/+-Inf` (`-22 Invalid argument`)**: Replaced `loudnorm=I=-16:TP=-1.5:LRA=11` (which divides by zero / emits `NaN` on `apad` silence & `amix` transitions) with `acompressor=threshold=-18dB:ratio=3:attack=10:release=120,alimiter=limit=0.95`, locked every audio node to `aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo`, clamped `atempo` (`0.65..1.6`) and `volume` (`0.2..2.0`), fixed `aloop` `size=2646000`, enforced monotonic `xfade` offsets, and added automatic ASS-free fallback inside `computer:bash` if `libass` lacks a font.
+- **Verified with Real FFmpeg 5.1.9 Encode**: Tested `filtergraph.txt` + `subtitles.ass` + PiP + `atempo=1.15` + `anullsrc` silent audio + music BGM — exited `0` with `aac 44100 Hz` and `0` NaN errors.
+- **Fixed Studio Chat Error Preservation**: Errors occurring mid-stream no longer hide already-streamed shot plans or subagent cards.

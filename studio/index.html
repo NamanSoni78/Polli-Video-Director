@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Polli-Video-Director v7.0 — Pixel Film Studio</title>
+  <title>Polli-Video-Director v7.3 — Pixel Film Studio</title>
   <meta name="description" content="Dynamic tool-calling AI Film Studio powered by Pollinations: GPT-6.1 Terra, MAI Image 2.7 Flash, MAI Voice, Auto Heavy Computer MCP, and Parallel Chapter Subagents up to 30 minutes." />
   <link rel="icon" href="assets/pixel-bee-editor.webp" type="image/webp" />
 
@@ -402,7 +402,7 @@
         <div>
           <input class="proj-title-input" id="projectTitle" value="POLLI_CUT_01" aria-label="Project title" onchange="renameCurrentProject(this.value)" />
           <div class="mono" style="font-size:0.62rem; color:var(--text-3); padding-left:5px;">
-            v7.0 · Dynamic GPT-6.1 Terra · MAI 2.7 Flash · Max 30m
+            v7.3 · Dynamic GPT-6.1 Terra · MAI 2.7 Flash · Max 30m
           </div>
         </div>
         <select class="proj-select" id="projectSwitcher" aria-label="Switch project" onchange="switchProject(this.value)"></select>
@@ -1827,7 +1827,7 @@ Palette: honey gold & obsidian.
       const msgs = currentProject().messages;
       if (!msgs.length) {
         feed.innerHTML = `<div class="chat-msg" style="color:var(--text-3);">
-          <div class="chat-meta"><span>DIRECTOR READY</span><span>v7.0</span></div>
+          <div class="chat-meta"><span>DIRECTOR READY</span><span>v7.3</span></div>
           Ask questions, brainstorm scripts, request links at $0, or describe a film to produce.
         </div>`;
         return;
@@ -1838,7 +1838,8 @@ Palette: honey gold & obsidian.
           return `<div class="chat-msg user"><div class="chat-meta"><span>YOU</span><span>${tm}</span></div><div>${esc(m.display || m.content).replace(/\n/g, '<br/>')}</div></div>`;
         }
         if (m.error) {
-          return `<div class="chat-msg err"><div class="chat-meta"><span>ERROR</span><span>${tm}</span></div><div>${esc(m.error)}</div></div>`;
+          const prev = m.content ? `<div class="md-lite" style="margin-bottom:8px;opacity:0.88;">${renderMd(m.content)}</div>` : '';
+          return `<div class="chat-msg err"><div class="chat-meta"><span>ERROR</span><span>${tm}</span></div>${prev}<div style="padding:6px 8px;border-left:3px solid var(--rose);background:var(--bg-0);color:var(--rose);font-size:0.74rem;">${esc(m.error)}</div></div>`;
         }
         const dmMatch = (m.content || '').match(/```design-md\n([\s\S]*?)```/);
         const applyBtn = dmMatch ? `<div style="margin-top:8px;"><button class="px-btn honey" onclick="applyDesignFromMsg('${escAttr(m.id)}')">★ APPLY TO DESIGN.MD</button></div>` : '';
