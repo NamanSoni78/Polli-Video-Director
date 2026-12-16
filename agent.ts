@@ -1,873 +1,134 @@
-type AgentCtx={request:Request;pollinations:(p:string,i?:RequestInit)=>Promise<Response>;mcp:any};type AspectKey="16:9"|"9:16"|"1:1";
-const PLAN_M=["openai/gpt-6.1-terra","openai/gpt-6-luna","z-ai/glm-5.3-flash"];
-const VIS_M=["openai/gpt-6.1-terra","openai/gpt-6-luna","z-ai/glm-5.3-flash"];
-const DEF_IMG="microsoft/mai-image-2.7-flash";
-const IMG_FB=["openmoss/moss-image","black-forest-labs/flux.1-schnell"];
-const VID_FAST="alibaba/wan-2.2-fast";
-const VID_H3="minimax/minimax-h3";
-const DEF_TTS="microsoft/mai-voice-2.1-flash";
-const FB_TTS="openai/tts-1";
-const DEF_MUS="elevenlabs/music-v2";
-const JH={"content-type":"application/json"},FF_LIM=1024,ENC=["-c:v","libx264","-preset","ultrafast","-crf","23","-pix_fmt","yuv420p"],AENC=["-c:a","aac","-b:a","128k","-ar","44100","-ac","2"];const AF="aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo",AL=`acompressor=threshold=-18dB:ratio=3:attack=10:release=120,alimiter=limit=0.95,${AF}`;const bgmF=(m:number,d:number)=>`[${m}:a]aresample=44100:async=1,${AF},aloop=loop=-1:size=2646000,atrim=0:${d.toFixed(2)},volume=0.14,afade=t=in:st=0:d=1.0,afade=t=out:st=${Math.max(0.5,d-1.5).toFixed(2)}:d=1.5[bgm]`;
-const FPS=24;
-const SUB_STYLES=["none","cinematic","youtube_bold","neon_box","minimal_lower","karaoke_gold"],XFS=["fade","dissolve","wipeleft","wiperight","slideright","slideleft","smoothleft","smoothright","circleopen","zoomin"];
-const DIMS:Record<AspectKey,{w:number;h:number;size:string;maiSize:string}>={
-"16:9":{w:1280,h:720,size:"1280x720",maiSize:"1360x768"},
-"9:16":{w:720,h:1280,size:"720x1280",maiSize:"768x1360"},
-"1:1":{w:1024,h:1024,size:"1024x1024",maiSize:"1024x1024"},
-};
-const getImgSize=(m:string,a:any)=>(m.toLowerCase().includes("mai-image")?DIMS[a].maiSize:DIMS[a].size);
-const VOICES={
-auto:"auto",harper:"en-US-Harper",grant:"en-US-Grant",olivia:"en-US-Olivia",ethan:"en-US-Ethan",
-iris:"en-US-Iris",jasper:"en-US-Jasper",sage:"en-US-Sage",emily:"en-GB-Emily",harry:"en-GB-Harry",
-isla:"en-AU-Isla",priya:"en-IN-Priya",dhruv:"en-IN-Dhruv",arjun:"hi-IN-Arjun",kavya:"hi-IN-Kavya",
-nova:"en-US-Harper",alloy:"en-US-Grant",fable:"en-GB-Emily",onyx:"en-US-Jasper",
-};
-function resolveVoice(raw:string,allowAuto=false){
-const c=(raw||"").trim();
-if(!c)return allowAuto?"auto":"en-US-Harper";
-if(c.toLowerCase()==="auto")return allowAuto?"auto":"en-US-Harper";
-return VOICES[c.toLowerCase()]??(/^[a-z]{2}-[A-Z]{2}-[A-Za-z]+$/.test(c)?c:"en-US-Harper");
-}
-function resolveImgModel(v:string){
-const l=v.trim().toLowerCase();
-if(!l||l==="mai"||l==="mai-image"||l==="mai-2.7-flash")return DEF_IMG;
-if(l==="moss"||l==="moss-image")return "openmoss/moss-image";
-if(l==="flux"||l==="schnell")return "black-forest-labs/flux.1-schnell";
-return v.trim();
-}
-function readContent(c:unknown){
-if(typeof c==="string")return c.trim();
-if(!Array.isArray(c))return "";
-return c.map((b)=>(b&&typeof b==="object"&&typeof(b as{text?:unknown}).text==="string"?(b as{text:string}).text:"")).filter(Boolean).join("\n").trim();
-}
-function getHist(input:any["input"]){
-if(typeof input==="string"){
-const t=input.trim();
-return{messages:t?[{role:"user",content:t}]:[],latestUser:t,previousUser:"",allAsst:""};
-}
-if(!Array.isArray(input))return{messages:[] as ConvMsg[],latestUser:"",previousUser:"",allAsst:""};
-const messages=[],u:string[]=[],a:string[]=[];
-for(const it of input){
-if(!it||typeof it!=="object")continue;
-const r=String(it.role??"user").toLowerCase();
-if(r==="system"||r==="developer")continue;
-const t=readContent(it.content);
-if(!t)continue;
-if(r==="assistant"){messages.push({role:"assistant",content:t});a.push(t);}
-else{messages.push({role:"user",content:t});u.push(t);}
-}
-return{messages,latestUser:u[u.length - 1]??"",previousUser:u.length>=2?u[u.length - 2]:"",allAsst:a.slice().reverse().join("\n\n")};
-}
-function stripTags(raw:string):{text:string;prefs;designSpec:string}{
-const prefs={};
-let designSpec="";
-let text=raw.replace(/\n*<<DESIGN_SPEC>>([\s\S]*?)<<\/DESIGN_SPEC>>\s*/gi,(_m,inner:string)=>{designSpec=inner.trim();return "";}).replace(/\n*\[Design Spec:\s*([\s\S]*?)\]\s*/gi,(_m,inner:string)=>{if(!designSpec)designSpec=inner.trim();return "";});
-text=text.replace(/\n*\[Studio Preferences:\s*([^\]]+)\]\s*$/i,(_m,inner:string)=>{
-for(const p of inner.split(/[,\s]+/)){const [k,v]=p.split("=");if(k&&v)prefs[k.trim().toLowerCase()]=v.trim();}
-return "";
-}).trim();
-return{text,prefs,designSpec};
-}
-function getSessMedia(txt:string){
-const mp4=new Set<string>(),srt=new Set<string>(),sheets=new Set<string>(),other=new Set<string>();
-for(const m of txt.matchAll(/(?:Direct MP4 URL:\*\*|Final MP4(?: #\d+)?:\*\*|Asset 1:\*\*|Watch Final Video\]\()\s*(https:\/\/media\.pollinations\.ai\/[^\s)"'<>]+)/gi))mp4.add(m[1]);
-for(const m of txt.matchAll(/(?:Subtitles \(\.srt\)(?: #\d+)?:\*\*|Download Subtitles\]\()\s*(https:\/\/media\.pollinations\.ai\/[^\s)"'<>]+)/gi))srt.add(m[1]);
-for(const m of txt.matchAll(/(?:Contact Sheet(?: #\d+)?:\*\*|!\[Visual QA Contact Sheet\]\()\s*(https:\/\/media\.pollinations\.ai\/[^\s)"'<>]+)/gi))sheets.add(m[1]);
-for(const u of txt.match(/https:\/\/media\.pollinations\.ai\/[^\s)"'<>]+/g)??[])if(!mp4.has(u)&&!srt.has(u)&&!sheets.has(u))other.add(u);
-return{mp4:[...mp4],srt:[...srt],sheets:[...sheets],other:[...other]};
-}
-function fmtLinks(allAsst:string){
-const m=getSessMedia(allAsst),all=[...m.mp4,...m.srt,...m.sheets,...m.other];
-if(!all.length)return "No rendered video links in this session yet. Tell me what to create or research.";
-const primary=m.mp4[0]||all[0];
-const lines=["### Direct Media Links from This Session",""];
-m.mp4.forEach((u,i)=>lines.push(`- **Final MP4${m.mp4.length > 1 ? ` #${i + 1}` : ""}:** ${u}`));
-m.srt.forEach((u,i)=>lines.push(`- **Subtitles (.srt)${m.srt.length > 1 ? ` #${i + 1}` : ""}:** ${u}`));
-m.sheets.forEach((u,i)=>lines.push(`- **QA Contact Sheet${m.sheets.length > 1 ? ` #${i + 1}` : ""}:** ${u}`));
-m.other.forEach((u,i)=>lines.push(`- **Asset ${i + 1}:** ${u}`));
-lines.push("","#### Download as `.mp4`","```bash",`curl -L -o video.mp4 "${primary}"`,"```");
-return lines.join("\n");
-}
-const isDirectLinkReq=(t:string)=>{
-const c=t.trim();
-return c.length>0&&c.length<=110&&(
-/^(please |bro |hey )?(give|send|share|show|get|drop) (me )?(the |my |that )?(direct )?(video|mp4|download|srt|subtitle|contact sheet|media)? ?(link|url)s?( please| bro| now)?\??$/i.test(c)||
-/^(where('s| is) (the |my )?)?(video|mp4|download) (link|url)\??$/i.test(c)||
-/^(video|mp4|download) (link|url)\??$/i.test(c)
-);
-};
-const isHelpQuery=(t:string)=>!t||/^(help|flags|commands|what can you do|how do you work|capabilities)\??$/i.test(t.trim());
-function parseOptions(raw:string,prefs={},designSpec=""):any{
-let text=raw;
-let mode=prefs.mode==="dynamic"?"dynamic":prefs.mode==="video"?"video":prefs.mode==="hybrid"?"hybrid":"image-only";
-let dryRun=prefs.mode==="dry-run";
-let hasMusic=false;
-let aspect=prefs.aspect==="9:16"||prefs.aspect==="1:1"?prefs.aspect:"16:9";
-let voice=prefs.voice?resolveVoice(prefs.voice,true):"en-US-Harper";
-let shotCount=4;
-let imageModel=prefs.image_model?resolveImgModel(prefs.image_model):DEF_IMG;
-let videoModel="auto",ttsModel=DEF_TTS,qaDrill=false,tgtDur=20,resQ=prefs.research==="auto"?"auto":"";
-let heavyMode=prefs.heavy_edit==="on"||prefs.heavy_edit==="off"?prefs.heavy_edit:"auto";
-let subStyle=(SUB_STYLES.includes(prefs.sub_style)?prefs.sub_style:"none");
-let subPos=(["bottom","center","top"].includes(prefs.sub_pos)?prefs.sub_pos:"bottom");
-let subSize=(["sm","md","lg"].includes(prefs.sub_size)?prefs.sub_size:"md");
-if(prefs.duration&&prefs.duration!=="auto"){
-const dm=prefs.duration.toLowerCase().match(/^(\d+(?:\.\d+)?)(s|sec|m|min)?$/);
-if(dm)tgtDur=Math.max(10,Math.min(1800,Math.round(parseFloat(dm[1])*(dm[2]?.startsWith("m")?60:1))));
-}
-if(prefs.shots){const sn=parseInt(prefs.shots,10);if(Number.isFinite(sn)&&sn>=2&&sn<=60)shotCount=sn;}
-const flagRe=/--(mode|image-only|low-budget|with-video|dry-run|plan-only|aspect|voice|shots|duration|image-model|video-model|tts-model|music|qa-drill|heavy-edit|subtitles|sub-pos|sub-size|research)(?:=(\S+))?/gi;
-text=text.replace(flagRe,(_m,kRaw:string,vRaw?:string)=>{
-const k=kRaw.toLowerCase(),v=(vRaw??"").trim();
-if(k==="image-only")mode="image-only";
-if(k==="low-budget")mode="low-budget";
-if(k==="with-video")mode="video";
-if(k==="dry-run"||k==="plan-only")dryRun=true;
-if(k==="mode"){const m=v.toLowerCase();if(m==="dynamic"||m==="video"||m==="hybrid"||m==="image-only"||m==="low-budget")mode=m;}
-if(k==="music")hasMusic=true;
-if(k==="qa-drill")qaDrill=true;
-if(k==="heavy-edit")heavyMode=v==="off"||v==="false"?"off":v==="auto"?"auto":"on";
-if(k==="subtitles")subStyle=(SUB_STYLES.includes(v)?v:"youtube_bold");
-if(k==="sub-pos"&&(v==="bottom"||v==="center"||v==="top"))subPos=v;
-if(k==="sub-size"&&(v==="sm"||v==="md"||v==="lg"))subSize=v;
-if(k==="research")resQ=v||"auto";
-if(k==="duration"&&v){
-const m=v.toLowerCase().match(/^(\d+(?:\.\d+)?)(s|sec|m|min)?$/);
-if(m)tgtDur=Math.max(10,Math.min(1800,Math.round(parseFloat(m[1])*(m[2]?.startsWith("m")?60:1))));
-}
-if(k==="aspect"&&(v==="16:9"||v==="9:16"||v==="1:1"))aspect=v;
-if(k==="voice"&&v)voice=resolveVoice(v,true);
-if(k==="shots"){const n=parseInt(v,10);if(Number.isFinite(n)&&n>=2&&n<=60)shotCount=n;}
-if(k==="image-model"&&v)imageModel=resolveImgModel(v);
-if(k==="video-model"&&v){const lv=v.toLowerCase();videoModel=lv==="wan"?VID_FAST:lv==="h3"?VID_H3:v;}
-if(k==="tts-model"&&v)ttsModel=v;
-return "";
-});
-const forbidVideo=/\b(image[- ]?only|only[- ]?images?|no video model|not (make|use).{0,20}video|without video model|low[- ]?budget|cheap|script animation)\b/i.test(text);
-if(/\b(dry[- ]?run|plan[- ]?only|estimate only)\b/i.test(text))dryRun=true;
-const dm=text.match(/\b(\d{1,2})\s*(?:min(?:ute)?s?|m)\b/i);
-if(dm)tgtDur=Math.max(10,Math.min(1800,parseInt(dm[1],10)* 60));
-else{const sm=text.match(/\b(\d{2,3})\s*(?:sec(?:ond)?s?|s)\b/i);if(sm)tgtDur=Math.max(10,Math.min(1800,parseInt(sm[1],10)));}
-if(/\b(heavy[- ]?edit|use computer|computer edit)\b/i.test(text))heavyMode="on";
-if(/\b(burned[- ]?in captions?|burn subtitles?|put subtitles?|add subtitles?)\b/i.test(text)&&subStyle==="none")subStyle="youtube_bold";
-if(forbidVideo)mode="image-only";
-else if(/\b(ai video clips?|generated video clips?|use video clips?|wan ?2\.2|minimax[- ]?h3|h3 video)\b/i.test(text))mode="video";
-if(/\b(with music|background music|music bed|soundtrack)\b/i.test(text)&&!forbidVideo)hasMusic=true;
-if(/\b(9:16|vertical|shorts|reels|tiktok)\b/i.test(text))aspect="9:16";
-else if(/\b(1:1|square)\b/i.test(text))aspect="1:1";
-return{
-mode,dryRun,hasMusic,aspect,voice,shotCount,imageModel,videoModel,ttsModel,
-musicModel:DEF_MUS,qaDrill,heavyMode,tgtDur,
-subStyle,subPos,subSize,designSpec,resQ,cleanPrompt:text.replace(/\s+/g," ").trim(),
-};
-}
-function applyArgs(opts:any,args,forceDryRun:boolean):any{
-const n={...opts};
-if(typeof args.prompt==="string"&&args.prompt.trim())n.cleanPrompt=args.prompt.trim();
-if(args.mode==="video"||args.mode==="hybrid"||args.mode==="image-only"||args.mode==="low-budget"){
-if(!(opts.mode==="image-only"&&args.mode==="video"&&/\b(no video|image[- ]?only)\b/i.test(opts.cleanPrompt)))n.mode=args.mode;
-}
-if(args.aspect==="16:9"||args.aspect==="9:16"||args.aspect==="1:1")n.aspect=args.aspect;
-if(typeof args.voice==="string"&&args.voice.trim())n.voice=resolveVoice(args.voice,true);
-if(typeof args.duration_sec==="number"&&Number.isFinite(args.duration_sec))n.tgtDur=Math.max(10,Math.min(1800,Math.round(args.duration_sec)));
-if(typeof args.shots==="number"&&Number.isFinite(args.shots))n.shotCount=Math.max(2,Math.min(60,Math.round(args.shots)));
-if(args.heavy_edit==="auto"||args.heavy_edit==="on"||args.heavy_edit==="off")n.heavyMode=args.heavy_edit;
-if(typeof args.image_model==="string"&&args.image_model.trim())n.imageModel=resolveImgModel(args.image_model);
-if(typeof args.music==="boolean")n.hasMusic=args.music;
-if(typeof args.sub_style==="string"&&SUB_STYLES.includes(args.sub_style))n.subStyle=args.sub_style;
-if(args.sub_pos==="bottom"||args.sub_pos==="center"||args.sub_pos==="top")n.subPos=args.sub_pos;
-if(args.sub_size==="sm"||args.sub_size==="md"||args.sub_size==="lg")n.subSize=args.sub_size;
-if(typeof args.research_query==="string"&&args.research_query.trim())n.resQ=args.research_query.trim();
-if(forceDryRun)n.dryRun=true;
-return n;
-}
-const TOOLS=[
-{type:"function",function:{name:"get_session_links",description:"Return session MP4/.srt/QA links ($0).",parameters:{type:"object",properties:{}}}},
-{type:"function",function:{name:"web_search",description:"Search live web via Exa MCP.",parameters:{type:"object",properties:{query:{type:"string"}},required:["query"]}}},
-{type:"function",function:{name:"delegate_subagents",description:"Delegate 1-6 parallel specialist subagents (Subtitles, Voice/SFX, Visual/PiP, Research, Chapters).",parameters:{type:"object",properties:{tasks:{type:"array",items:{type:"object",properties:{role:{type:"string"},instruction:{type:"string"}},required:["role","instruction"]}}},required:["tasks"]}}},
-{type:"function",function:{name:"save_design_spec",description:"Draft a reusable DESIGN.md channel style guide WITHOUT rendering a video.",parameters:{type:"object",properties:{title:{type:"string"},markdown:{type:"string"}},required:["markdown"]}}},
-{type:"function",function:{name:"plan_video",description:"Preview storyboard & cost estimate WITHOUT rendering.",parameters:{type:"object",properties:{prompt:{type:"string"},mode:{type:"string",enum:["image-only","dynamic","video"]},aspect:{type:"string",enum:["16:9","9:16","1:1"]},duration_sec:{type:"number"},shots:{type:"number"},voice:{type:"string"},research_query:{type:"string"}},required:["prompt"]}}},
-{type:"function",function:{name:"produce_video",description:"Render a full video (visuals, multi-voice, ASS subtitles, PiP, FFmpeg/Computer MCP, QA). Call ONLY when user wants a render.",parameters:{type:"object",properties:{prompt:{type:"string"},mode:{type:"string",enum:["image-only","dynamic","video"]},aspect:{type:"string",enum:["16:9","9:16","1:1"]},voice:{type:"string"},duration_sec:{type:"number"},shots:{type:"number"},heavy_edit:{type:"string",enum:["auto","on","off"]},sub_style:{type:"string",enum:SUB_STYLES},sub_pos:{type:"string",enum:["bottom","center","top"]},sub_size:{type:"string",enum:["sm","md","lg"]},research_query:{type:"string"},music:{type:"boolean"}},required:["prompt"]}}},
-];
-async function runSubagent(polli:any,role:string,instruction:string,ctx:string,usage:any,sig:AbortSignal){
-for(const m of PLAN_M){
-try{
-const r=await polli("/v1/chat/completions",{method:"POST",headers:JH,body:JSON.stringify({model:m,messages:[{role:"system",content:`You are specialist subagent "${role}" for Polli-Video-Director. Be concise, concrete, and actionable (<=140 words).`},{role:"user",content:`${instruction}${ctx ? `
-Context:${ctx.slice(0,600)}` : ""}`}],temperature:0.3}),signal:sig});
-if(!r.ok)continue;
-const j=(await r.json())as{choices?:Array<{message?:{content?:string}}>;usage?:{prompt_tokens?:number;completion_tokens?:number}};
-usage.input +=j.usage?.prompt_tokens??0;usage.output +=j.usage?.completion_tokens??0;
-return(j.choices?.[0]?.message?.content||"").trim();
-}catch{continue;}
-}
-return "Completed.";
-}
-async function routeTerra(
-polli:any,mcp:any,history:any[],prefs,designSpec:string,
-usage:any,emit:(c:string)=>void,sig:AbortSignal,
-):Promise<RouterDecision|null>{
-const prefLine=Object.keys(prefs).length?`
-Studio defaults (use ONLY if calling plan_video/produce_video): ${JSON.stringify(prefs)}`:"";
-const dsLine=designSpec?`
-Active DESIGN.md: ${designSpec.slice(0, 220)}`:"";
-const sys=`You are Polli-Video-Director v8.0, an autonomous AI Film Director (GPT-6.1 Terra). On EVERY message, decide freely:
-- Reply directly (no tool) to chat, teach, brainstorm, or ask clarifying questions.
-- Call get_session_links when asked for video/MP4/subtitle links.
-- Call web_search (Exa) to look up live facts/news.
-- Call save_design_spec when asked to write/draft a DESIGN.md style guide or channel flavor.
-- Call delegate_subagents (1-6 specialists in parallel) when a complex film or edit benefits from specialist roles (e.g. Subtitle Stylist, Voice & SFX Director, Visual & PiP Director, Chapter Writer).
-- Call produce_video ONLY when the user clearly wants a video rendered/edited now. NEVER call produce_video for greetings, "what happen?" / error-status questions, or DESIGN.md drafting. If history has [PREVIOUS RUN ERROR], explain what failed and offer to retry.${prefLine}${dsLine}`;
-const msgs=[
-{role:"system",content:sys},
-...history.slice(-8).map((m)=>({
-role:m.role,
-content:m.role==="assistant"&&m.content.length>2200?`${m.content.slice(0, 1400)}
+var ue=["openai/gpt-6.1-terra","openai/gpt-6-luna","z-ai/glm-5.3-flash"],Ke="microsoft/mai-image-2.7-flash",pt=["openmoss/moss-image","black-forest-labs/flux.1-schnell"],Ye="alibaba/wan-2.2-fast",We="minimax/minimax-h3",mt="microsoft/mai-voice-2.1-flash",Oe="openai/tts-1",ht="elevenlabs/music-v2",Ve={"content-type":"application/json"},Be=1024,K=24,Ue=["-c:v","libx264","-preset","ultrafast","-crf","23","-pix_fmt","yuv420p"],Ae=["-c:a","aac","-b:a","128k","-ar","44100","-ac","2"],Ee="force_original_aspect_ratio=increase",ft="force_original_aspect_ratio=decrease",ce="aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo",ge=`aresample=44100:async=1,${ce}`,ke=`acompressor=threshold=-18dB:ratio=3:attack=10:release=120,alimiter=limit=0.95,${ce}`,Fe=(t,e)=>`[${t}:a]${ge},aloop=loop=-1:size=2646000,atrim=0:${e.toFixed(2)},volume=0.14,afade=t=in:st=0:d=1.0,afade=t=out:st=${Math.max(.5,e-1.5).toFixed(2)}:d=1.5[bgm]`,ye=["none","cinematic","youtube_bold","neon_box","minimal_lower","karaoke_gold"],Xe=["fade","dissolve","wipeleft","wiperight","slideright","slideleft","smoothleft","smoothright","circleopen","zoomin"],ae={"16:9":{w:1280,h:720,size:"1280x720",maiSize:"1360x768"},"9:16":{w:720,h:1280,size:"720x1280",maiSize:"768x1360"},"1:1":{w:1024,h:1024,size:"1024x1024",maiSize:"1024x1024"}},gt=(t,e)=>t.toLowerCase().includes("mai-image")?ae[e].maiSize:ae[e].size,yt={auto:"auto",harper:"en-US-Harper",grant:"en-US-Grant",olivia:"en-US-Olivia",ethan:"en-US-Ethan",iris:"en-US-Iris",jasper:"en-US-Jasper",sage:"en-US-Sage",emily:"en-GB-Emily",harry:"en-GB-Harry",isla:"en-AU-Isla",priya:"en-IN-Priya",dhruv:"en-IN-Dhruv",arjun:"hi-IN-Arjun",kavya:"hi-IN-Kavya",nova:"en-US-Harper",alloy:"en-US-Grant",fable:"en-GB-Emily",onyx:"en-US-Jasper"},de=(t,e=!1)=>{let s=(t||"").trim();return!s||s.toLowerCase()==="auto"?e?"auto":"en-US-Harper":yt[s.toLowerCase()]??(/^[a-z]{2}-[A-Z]{2}-[A-Za-z]+$/.test(s)?s:"en-US-Harper")},Pe=t=>{let e=t.trim().toLowerCase();return!e||e==="mai"||e==="mai-image"||e==="mai-2.7-flash"?Ke:e==="moss"||e==="moss-image"?"openmoss/moss-image":e==="flux"||e==="schnell"?"black-forest-labs/flux.1-schnell":t.trim()},Ze=t=>{if(Math.abs(t-1)<=.02)return"";let e=[],s=Math.min(4,Math.max(.5,t));for(;s>2;)e.push("atempo=2.0"),s/=2;for(;s<.5;)e.push("atempo=0.5"),s/=.5;return Math.abs(s-1)>.01&&e.push(`atempo=${s.toFixed(2)}`),e.length?","+e.join(","):""},$t=t=>typeof t=="string"?t.trim():Array.isArray(t)?t.map(e=>e&&typeof e=="object"&&typeof e.text=="string"?e.text:"").filter(Boolean).join(`
+`).trim():"";function _t(t){if(typeof t=="string"){let a=t.trim();return{messages:a?[{role:"user",content:a}]:[],latestUser:a,previousUser:"",allAsst:""}}if(!Array.isArray(t))return{messages:[],latestUser:"",previousUser:"",allAsst:""};let e=[],s=[],o=[];for(let a of t){if(!a||typeof a!="object")continue;let d=String(a.role??"user").toLowerCase();if(d==="system"||d==="developer")continue;let l=$t(a.content);l&&(d==="assistant"?(e.push({role:"assistant",content:l}),o.push(l)):(e.push({role:"user",content:l}),s.push(l)))}return{messages:e,latestUser:s[s.length-1]??"",previousUser:s.length>=2?s[s.length-2]:"",allAsst:o.slice().reverse().join(`
+
+`)}}function fe(t){let e={},s="",o=t.replace(/\n*<<MEDIA_MANIFEST>>[\s\S]*?<<\/MEDIA_MANIFEST>>\s*/gi,"").replace(/\n*<<DESIGN_SPEC>>([\s\S]*?)<<\/DESIGN_SPEC>>\s*/gi,(a,d)=>(s=d.trim(),"")).replace(/\n*\[Design Spec:\s*([\s\S]*?)\]\s*/gi,(a,d)=>(s||(s=d.trim()),""));return o=o.replace(/\n*\[Studio Preferences:\s*([^\]]+)\]\s*$/i,(a,d)=>{for(let l of d.split(/[,\s]+/)){let[n,r]=l.split("=");n&&r&&(e[n.trim().toLowerCase()]=r.trim())}return""}).trim(),{text:o,prefs:e,designSpec:s}}function bt(t){let e=t.match(/<<MEDIA_MANIFEST>>([\s\S]*?)<<\/MEDIA_MANIFEST>>/i);if(!e)return null;try{let s=JSON.parse(e[1]);return Array.isArray(s?.assets)&&s.assets.length?s:null}catch{return null}}var et=(t,e,s)=>JSON.stringify({plan:{...t,shots:void 0},musicUrl:s||"",assets:e}),Ne=t=>{let e=t.assets||[];return{plan:{...t.plan||{},aspect:t.plan?.aspect==="9:16"||t.plan?.aspect==="1:1"?t.plan.aspect:"16:9",shots:e.map(o=>o.shot)},assets:e,musicUrl:t.musicUrl||null}};function St(t){let e=new Set,s=new Set,o=new Set,a=new Set,d=t.replace(/<<MEDIA_MANIFEST>>[\s\S]*?<<\/MEDIA_MANIFEST>>/gi,"");for(let l of d.matchAll(/(?:Direct MP4 URL:\*\*|Final MP4(?: #\d+)?:\*\*|Asset 1:\*\*|Watch Final Video\]\()\s*(https:\/\/media\.pollinations\.ai\/[^\s)"'<>]+)/gi))e.add(l[1]);for(let l of d.matchAll(/(?:Subtitles \(\.srt\)(?: #\d+)?:\*\*|Download Subtitles\]\()\s*(https:\/\/media\.pollinations\.ai\/[^\s)"'<>]+)/gi))s.add(l[1]);for(let l of d.matchAll(/(?:Contact Sheet(?: #\d+)?:\*\*|!\[Visual QA Contact Sheet\]\()\s*(https:\/\/media\.pollinations\.ai\/[^\s)"'<>]+)/gi))o.add(l[1]);for(let l of d.match(/https:\/\/media\.pollinations\.ai\/[^\s)"'<>]+/g)??[])!e.has(l)&&!s.has(l)&&!o.has(l)&&a.add(l);return{mp4:[...e],srt:[...s],sheets:[...o],other:[...a]}}function tt(t){let e=St(t),s=[...e.mp4,...e.srt,...e.sheets,...e.other];if(!s.length)return"No rendered video links in this session yet. Tell me what to create or research.";let o=["### Direct Media Links from This Session",""];return e.mp4.forEach((a,d)=>o.push(`- **Final MP4${e.mp4.length>1?` #${d+1}`:""}:** ${a}`)),e.srt.forEach((a,d)=>o.push(`- **Subtitles (.srt)${e.srt.length>1?` #${d+1}`:""}:** ${a}`)),e.sheets.forEach((a,d)=>o.push(`- **QA Contact Sheet${e.sheets.length>1?` #${d+1}`:""}:** ${a}`)),e.other.forEach((a,d)=>o.push(`- **Asset ${d+1}:** ${a}`)),o.push("","#### Download as `.mp4`","```bash",`curl -L -o video.mp4 "${e.mp4[0]||s[0]}"`,"```"),o.join(`
+`)}var vt=t=>{let e=t.trim();return e.length>0&&e.length<=110&&(/^(please |bro |hey )?(give|send|share|show|get|drop) (me )?(the |my |that )?(direct )?(video|mp4|download|srt|subtitle|contact sheet|media)? ?(link|url)s?( please| bro| now)?\??$/i.test(e)||/^(where('s| is) (the |my )?)?(video|mp4|download) (link|url)\??$/i.test(e)||/^(video|mp4|download) (link|url)\??$/i.test(e))},wt=t=>!t||/^(help|flags|commands|what can you do|how do you work|capabilities)\??$/i.test(t.trim());function xt(t,e={},s=""){let o=t,a=["dynamic","video","hybrid"].includes(e.mode)?e.mode:"image-only",d=e.mode==="dry-run",l=!1,n=e.aspect==="9:16"||e.aspect==="1:1"?e.aspect:"16:9",r=e.voice?de(e.voice,!0):"en-US-Harper",p=4,g=e.image_model?Pe(e.image_model):Ke,i="auto",m=mt,v=!1,h=20,M=e.research==="auto"?"auto":"",_=1,x=e.heavy_edit==="on"||e.heavy_edit==="off"?e.heavy_edit:"auto",y=ye.includes(e.sub_style)?e.sub_style:"none",w=["bottom","center","top"].includes(e.sub_pos)?e.sub_pos:"bottom",C=["sm","md","lg"].includes(e.sub_size)?e.sub_size:"md",f=b=>{let N=b.toLowerCase().match(/^(\d+(?:\.\d+)?)(s|sec|m|min)?$/);return N?Math.max(10,Math.min(1800,Math.round(parseFloat(N[1])*(N[2]?.startsWith("m")?60:1)))):0};if(e.duration&&e.duration!=="auto"){let b=f(e.duration);b&&(h=b)}if(e.shots){let b=parseInt(e.shots,10);b>=2&&b<=60&&(p=b)}o=o.replace(/--(mode|image-only|low-budget|with-video|dry-run|plan-only|aspect|voice|shots|duration|image-model|video-model|tts-model|music|qa-drill|heavy-edit|subtitles|sub-pos|sub-size|research|speed)(?:=(\S+))?/gi,(b,N,$)=>{let S=N.toLowerCase(),u=($??"").trim();if(S==="image-only"||S==="low-budget")a=S;else if(S==="with-video")a="video";else if(S==="dry-run"||S==="plan-only")d=!0;else if(S==="mode"&&["dynamic","video","hybrid","image-only","low-budget"].includes(u.toLowerCase()))a=u.toLowerCase();else if(S==="music")l=!0;else if(S==="qa-drill")v=!0;else if(S==="heavy-edit")x=u==="off"||u==="false"?"off":u==="auto"?"auto":"on";else if(S==="subtitles")y=ye.includes(u)?u:"youtube_bold";else if(S==="sub-pos"&&["bottom","center","top"].includes(u))w=u;else if(S==="sub-size"&&["sm","md","lg"].includes(u))C=u;else if(S==="research")M=u||"auto";else if(S==="speed"&&u){let c=parseFloat(u);Number.isFinite(c)&&(_=Math.max(.5,Math.min(3.5,c)))}else if(S==="duration"&&u){let c=f(u);c&&(h=c)}else if(S==="aspect"&&["16:9","9:16","1:1"].includes(u))n=u;else if(S==="voice"&&u)r=de(u,!0);else if(S==="shots"){let c=parseInt(u,10);c>=2&&c<=60&&(p=c)}else S==="image-model"&&u?g=Pe(u):S==="video-model"&&u?i=u.toLowerCase()==="wan"?Ye:u.toLowerCase()==="h3"?We:u:S==="tts-model"&&u&&(m=u);return""});let U=/\b(image[- ]?only|only[- ]?images?|no video model|not (make|use).{0,20}video|without video model|low[- ]?budget|cheap|script animation)\b/i.test(o);/\b(dry[- ]?run|plan[- ]?only|estimate only)\b/i.test(o)&&(d=!0);let T=o.match(/\b(\d{1,2})\s*(?:min(?:ute)?s?|m)\b/i);if(T)h=Math.max(10,Math.min(1800,parseInt(T[1],10)*60));else{let b=o.match(/\b(\d{2,3})\s*(?:sec(?:ond)?s?|s)\b/i);b&&(h=Math.max(10,Math.min(1800,parseInt(b[1],10))))}return/\b(heavy[- ]?edit|use computer|computer edit)\b/i.test(o)&&(x="on"),/\b(burned[- ]?in captions?|burn subtitles?|put subtitles?|add subtitles?)\b/i.test(o)&&y==="none"&&(y="youtube_bold"),U?a="image-only":/\b(ai video clips?|generated video clips?|use video clips?|wan ?2\.2|minimax[- ]?h3|h3 video)\b/i.test(o)&&(a="video"),/\b(with music|background music|music bed|soundtrack)\b/i.test(o)&&!U&&(l=!0),/\b(9:16|vertical|shorts|reels|tiktok)\b/i.test(o)?n="9:16":/\b(1:1|square)\b/i.test(o)&&(n="1:1"),{mode:a,dryRun:d,hasMusic:l,aspect:n,voice:r,shotCount:p,imageModel:g,videoModel:i,ttsModel:m,musicModel:ht,qaDrill:v,heavyMode:x,tgtDur:h,speedMul:_,subStyle:y,subPos:w,subSize:C,designSpec:s,resQ:M,cleanPrompt:o.replace(/\s+/g," ").trim()}}function we(t,e,s){let o={...t};return typeof e?.prompt=="string"&&e.prompt.trim()&&(o.cleanPrompt=e.prompt.trim()),["video","hybrid","image-only","low-budget","dynamic"].includes(e?.mode)&&!(t.mode==="image-only"&&e.mode==="video"&&/\b(no video|image[- ]?only)\b/i.test(t.cleanPrompt))&&(o.mode=e.mode),["16:9","9:16","1:1"].includes(e?.aspect)&&(o.aspect=e.aspect),typeof e?.voice=="string"&&e.voice.trim()&&(o.voice=de(e.voice,!0)),typeof e?.duration_sec=="number"&&Number.isFinite(e.duration_sec)&&(o.tgtDur=Math.max(10,Math.min(1800,Math.round(e.duration_sec)))),typeof e?.shots=="number"&&Number.isFinite(e.shots)&&(o.shotCount=Math.max(2,Math.min(60,Math.round(e.shots)))),["auto","on","off"].includes(e?.heavy_edit)&&(o.heavyMode=e.heavy_edit),typeof e?.image_model=="string"&&e.image_model.trim()&&(o.imageModel=Pe(e.image_model)),typeof e?.music=="boolean"&&(o.hasMusic=e.music),ye.includes(e?.sub_style)&&(o.subStyle=e.sub_style),["bottom","center","top"].includes(e?.sub_pos)&&(o.subPos=e.sub_pos),["sm","md","lg"].includes(e?.sub_size)&&(o.subSize=e.sub_size),typeof e?.research_query=="string"&&e.research_query.trim()&&(o.resQ=e.research_query.trim()),typeof e?.speed_multiplier=="number"&&Number.isFinite(e.speed_multiplier)&&(o.speedMul=Math.max(.5,Math.min(3.5,e.speed_multiplier))),s&&(o.dryRun=!0),o}var Z=(t,e,s,o)=>({type:"function",function:{name:t,description:e,parameters:{type:"object",properties:s,...o?{required:o}:{}}}}),L={type:"string"},G={type:"number"},se={type:"boolean"},ie=t=>({type:"string",enum:t}),qe={sub_style:ie(ye),sub_pos:ie(["bottom","center","top"]),sub_size:ie(["sm","md","lg"])},Mt=ie(["image-only","dynamic","video"]),Ut=ie(["16:9","9:16","1:1"]),At=[Z("get_session_links","Get session media URLs ($0).",{}),Z("web_search","Live Exa web search.",{query:L},["query"]),Z("delegate_subagents","Run 1-6 specialist subagents.",{tasks:{type:"array",items:{type:"object",properties:{role:L,instruction:L},required:["role","instruction"]}}},["tasks"]),Z("save_design_spec","Draft DESIGN.md (no render).",{title:L,markdown:L},["markdown"]),Z("plan_storyboard","Plan storyboard & save.",{prompt:L,mode:Mt,aspect:Ut,voice:L,duration_sec:G,shots:G,speed_multiplier:G,...qe,music:se,research_notes:L},["prompt"]),Z("generate_media","Gen missing/shot_ids ($0 reuse).",{shot_ids:{type:"array",items:G},force_regen:se,music:se}),Z("edit_project","Edit project at $0 regen.",{speed_multiplier:G,target_duration_sec:G,keep_shots:{type:"array",items:G},drop_shots:{type:"array",items:G},...qe,music:se,shot_patches:{type:"array",items:{type:"object",properties:{id:G,motion:L,fitMode:L,audioSpeed:G,durationSec:G,caption:L,brightness:G,contrast:G}}}}),Z("render_video","Render saved media; returns stderr on fail.",{static_motion:se,strip_subs:se,strip_pip:se,strip_music:se,safe_audio:se,heavy_edit:ie(["auto","on","off"]),transition_dur:G}),Z("inspect_video_qa","Run contact-sheet Vision QA.",{video_url:L},["video_url"]),Z("computer_workspace","Run computer js/bash.",{runtime:ie(["bash","javascript"]),code_or_command:L,purpose:L},["runtime","code_or_command"])],$e=t=>(t?.content??[]).filter(e=>e.type==="text").map(e=>e.text).join(`
+`);function O(t){if(t?.isError)throw new Error($e(t)||"MCP error");for(let e of t?.content??[])if(e.type==="resource_link"&&typeof e.uri=="string")return e.uri;for(let e of t?.content??[])if(e.type==="text"&&typeof e.text=="string")try{let s=JSON.parse(e.text);if(typeof s.url=="string")return s.url}catch{let s=e.text.match(/https:\/\/media\.pollinations\.ai\/[^\s"'<>]+/);if(s)return s[0]}throw new Error("MCP tool did not return media URL")}async function ee(t,e,s){let o=await t("computer","bash",{command:e},s),a=$e(o);if(o?.isError)throw new Error(a.slice(-450)||"computer:bash failed");return{r:o,txt:a}}async function Re(t,e,s){let o=await t("computer","javascript",{code:e},s),a=$e(o);if(o?.isError)throw new Error(a.slice(-450)||"computer:javascript failed");return{r:o,txt:a}}var pe=(t,e,s)=>Re(t,`export default async()=>{const fs=await import("node:fs/promises");await fs.mkdir("/workspace/polli-director",{recursive:true});for(const[k,v]of Object.entries(${JSON.stringify(e)}))await fs.writeFile("/workspace/polli-director/"+k,v,"utf8");return{ok:true};};`,s);async function st(t,e){try{let{txt:s}=await ee(t,"cat /workspace/polli-director/manifest.json",e),o=JSON.parse(s.trim());return Array.isArray(o?.assets)&&o.assets.length?o:null}catch{return null}}var Et=`const K="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?:-'/&%$ ",L="ehhvhhhuhhuhhuehggghesihhhisvgguggvvggugggehgnhhfhhhvhhhe44444e7222iichikokihggggggvhrllhhhhpljhhhehhhhheuhhugggehhhliduhhukihfgge11uv444444hhhhhhehhhhha4hhhllrhhha4ahhhha4444v1248gvehjlphe4c4444eeh168gvu11e11u26aiv22vgu11heeguhhhev124888ehhehheehhf11e00000cc00000484444404eh164040cc0cc0000v0004480000122488gcik8lidpp248jj4fke5u40000000",N=n=>{const e=K.indexOf(n);return e<0?[0,0,0,0,0,0,0]:[...L.slice(e*7,e*7+7)].map(o=>parseInt(o,32))},P=new Uint32Array(256);for(let n=0;n<256;n++){let e=n;for(let o=0;o<8;o++)e=e&1?3988292384^e>>>1:e>>>1;P[n]=e>>>0}const O=n=>{let e=4294967295;for(let o=0;o<n.length;o++)e=P[(e^n[o])&255]^e>>>8;return(e^4294967295)>>>0},d=n=>new Uint8Array([n>>>24&255,n>>>16&255,n>>>8&255,n&255]),T=(n,e)=>{const o=new Uint8Array([...n].map(g=>g.charCodeAt(0))),f=new Uint8Array(4+e.length);f.set(o,0),f.set(e,4);const h=new Uint8Array(12+e.length);return h.set(d(e.length),0),h.set(f,4),h.set(d(O(f)),8+e.length),h},R=(n,e,o)=>{const f=n*4+1,h=new Uint8Array(f*e);for(let t=0;t<e;t++)h[t*f]=0,h.set(o.subarray(t*n*4,(t+1)*n*4),t*f+1);let g=1,m=0;for(let t=0;t<h.length;t++)g=(g+h[t])%65521,m=(m+g)%65521;const A=[new Uint8Array([120,1])];for(let t=0;t<h.length;t+=65535){const s=Math.min(65535,h.length-t),E=t+s>=h.length?1:0,c=~s&65535;A.push(new Uint8Array([E,s&255,s>>8,c&255,c>>8]),h.subarray(t,t+s))}A.push(d((m<<16|g)>>>0));const x=new Uint8Array(A.reduce((t,s)=>t+s.length,0));let u=0;for(const t of A)x.set(t,u),u+=t.length;const U=new Uint8Array(13);U.set(d(n),0),U.set(d(e),4),U.set([8,6,0,0,0],8);const D=[new Uint8Array([137,80,78,71,13,10,26,10]),T("IHDR",U),T("IDAT",x),T("IEND",new Uint8Array(0))],b=new Uint8Array(D.reduce((t,s)=>t+s.length,0));u=0;for(const t of D)b.set(t,u),u+=t.length;return b},H={youtube_bold:[[12,11,10,210],[242,193,78,255],[242,193,78,255]],cinematic:[[10,10,12,165],[0,0,0,0],[245,242,235,255]],neon_box:[[14,12,26,220],[56,189,248,255],[255,255,255,255]],minimal_lower:[[18,16,14,145],[0,0,0,0],[234,229,220,255]],karaoke_gold:[[16,13,8,215],[255,214,107,255],[255,214,107,255]]},S=(n,e,o,f)=>{const h=o==="lg"?4:o==="sm"?2:3,g=6*h,m=7*h,A=Math.round(h*2.5),x=h*5,u=h*3,U=Math.max(14,Math.floor((f-x*2)/g)),D=n.toUpperCase().replace(/[^A-Z0-9.,!?:\\-'/&%$ ]/g,"").replace(/\\s+/g," ").trim().split(" "),b=[];let t="";for(const r of D)(t+" "+r).trim().length>U&&t?(b.push(t),t=r):t=(t+" "+r).trim();t&&b.push(t);const s=b.slice(0,2),E=Math.max(1,...s.map(r=>r.length)),c=Math.min(f,E*g-h+x*2),p=s.length*m+(s.length-1)*A+u*2,v=new Uint8Array(c*p*4),I=H[e]||H.youtube_bold,F=(r,l,y)=>{if(r>=0&&r<c&&l>=0&&l<p){const i=(l*c+r)*4;v[i]=y[0],v[i+1]=y[1],v[i+2]=y[2],v[i+3]=y[3]}},a=Math.min(10,Math.floor(p/4));for(let r=0;r<p;r++)for(let l=0;l<c;l++){const y=l<a?a-l:l>=c-a?l-(c-a-1):0,i=r<a?a-r:r>=p-a?r-(p-a-1):0,M=Math.hypot(y,i);if(M<=a){const w=I[1][3]>0&&(l<2||l>=c-2||r<2||r>=p-2||M>=a-2);F(l,r,w?I[1]:I[0])}}return s.forEach((r,l)=>{const y=r.length*g-h,i=Math.floor((c-y)/2),M=u+l*(m+A);for(let w=0;w<r.length;w++){const Z=N(r[w]);for(let k=0;k<7;k++)for(let _=0;_<5;_++)if(Z[k]>>4-_&1)for(let j=0;j<h;j++)for(let C=0;C<h;C++)F(i+w*g+_*h+C+1,M+k*h+j+1,[0,0,0,210]),F(i+w*g+_*h+C,M+k*h+j,I[2])}}),R(c,p,v)};const mkSub=S;`;async function kt(t,e,s,o,a){if(!s||s.subStyle==="none")return[];try{let{w:d}=ae[s.aspect],l=e.map(r=>r.shot.caption||r.shot.narration||r.shot.title||"");return await Re(t,`export default async()=>{const fs=await import("node:fs/promises");await fs.mkdir("/workspace/polli-director",{recursive:true});${Et}const caps=${JSON.stringify(l)};for(let i=0;i<caps.length;i++){await fs.writeFile("/workspace/polli-director/sub_"+i+".png",mkSub(caps[i],${JSON.stringify(s.subStyle)},${JSON.stringify(s.subSize)},${Math.round(d*.88)}));}return{ok:true,count:caps.length};};`,a),o.push({stage:"Subtitles",resource:"computer:javascript",tier:"quest",usd:2e-4}),await Promise.all(e.map(async(r,p)=>{try{return O((await ee(t,`assets publish /workspace/polli-director/sub_${p}.png`,a)).r)}catch{return""}}))}catch{return[]}}function Ft(t){let e=t.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/i,"").trim();try{return JSON.parse(e)}catch{let s=e.indexOf("{"),o=e.lastIndexOf("}");if(s>=0&&o>s)return JSON.parse(e.slice(s,o+1));throw new Error("Invalid JSON")}}async function ze(t,e,s,o,a){let d;for(let l of e)try{let n=await t("/v1/chat/completions",{method:"POST",headers:Ve,body:JSON.stringify({model:l,messages:s,temperature:.3,response_format:{type:"json_object"}}),signal:a});if(!n.ok)throw new Error(`Chat ${l} (${n.status})`);let r=await n.json();return o.input+=r.usage?.prompt_tokens??0,o.output+=r.usage?.completion_tokens??0,{data:Ft(r.choices?.[0]?.message?.content??""),modelUsed:l}}catch(n){d=n instanceof Error?n:new Error(String(n))}throw d??new Error("All models failed")}async function ot(t,e,s,o){try{let a=await t("exa","web_search_exa",{query:e,numResults:5},o);return s.push({stage:"Research",resource:"exa:web_search_exa",tier:"quest",usd:.007}),$e(a).slice(0,3200)}catch{return""}}async function Pt(t,e,s,o,a,d){for(let l of ue)try{let n=await t("/v1/chat/completions",{method:"POST",headers:Ve,body:JSON.stringify({model:l,messages:[{role:"system",content:`You are specialist subagent "${e}" for Polli-Video-Director (<=140 words).`},{role:"user",content:`${s}${o?`
+Context:${o.slice(0,600)}`:""}`}],temperature:.3}),signal:d});if(!n.ok)continue;let r=await n.json();return a.input+=r.usage?.prompt_tokens??0,a.output+=r.usage?.completion_tokens??0,(r.choices?.[0]?.message?.content||"").trim()}catch{continue}return"Completed."}async function Le(t,e,s,o,a){let d=e.mode==="dynamic"?'DYNAMIC MODE: mix "ai_image", "visuals_*", "ai_video" (max 2).':e.mode==="video"?'Use "ai_video" for 1-2 hero motion shots, 1 visuals_*, rest ai_image.':"IMAGE-ONLY: no ai_video; blend ai_image + 1-2 visuals_*.",l=e.voice==="auto"?"AUTO VOICE: assign en-US-Harper/Grant, en-GB-Emily, en-IN-Priya/Dhruv.":`Voice "${e.voice}".`,n=`You are Polli-Video-Director v10.0. Return ONLY JSON:
+{"title":"","styleBible":"","aspect":"${e.aspect}","voice":"${e.voice}","subStyle":"${e.subStyle}","subPos":"${e.subPos}","subSize":"${e.subSize}","musicPrompt":"","shots":[{"id":1,"engine":"ai_image|visuals_chart|visuals_diagram|visuals_table|ai_video","videoTier":"hero|fast","title":"","narration":"8-22w","caption":"","durationSec":4.5,"voice":"en-US-Harper","audioSpeed":1.05,"audioVolume":1,"grade":"clean|warm_cinema|teal_orange|noir|vibrant","visualPrompt":"","pipPrompt":"","pipPos":"top_right|bottom_right|top_left","chartSpec":{},"mermaidSource":"","tableData":{"title":"","headers":[],"rows":[]},"motion":"dolly_push|zoom_in|zoom_out|pan_left|pan_right|tilt_up|tilt_down|ken_burns_diag|dramatic_punch|handheld_drift|static","transition":"fade|dissolve|wipeleft|wiperight|slideright|slideleft|smoothleft|smoothright|circleopen|zoomin|cut"}]}
+Plan ${e.shotCount} shots. ${d} ${l} Set visuals_* motion="static". Mermaid<=5 nodes.${e.designSpec?`
+USER DESIGN.md SPEC:
+${e.designSpec.slice(0,1200)}`:""}${s?`
+LIVE EXA RESEARCH:
+${s.slice(0,1800)}`:""}`,{data:r,modelUsed:p}=await ze(t,ue,[{role:"system",content:n},{role:"user",content:e.cleanPrompt}],o,a),g=Array.isArray(r.shots)?r.shots.slice(0,Math.max(6,e.shotCount)):[];if(g.length<2)throw new Error("Planner returned <2 shots");let i=["dolly_push","ken_burns_diag","pan_right","dramatic_punch","zoom_out","tilt_up","handheld_drift","pan_left"],m=0,v=g.map((h,M)=>{let _=h.engine==="ai_video"&&e.mode!=="video"&&e.mode!=="dynamic"?"ai_image":h.engine??"ai_image";_==="ai_video"&&++m>2&&(_="ai_image");let x=_.startsWith("visuals_"),y=typeof h.audioSpeed=="number"?Math.max(.85,Math.min(1.35,h.audioSpeed)):1;return{id:M+1,engine:_,videoTier:_==="ai_video"?h.videoTier??(m===1?"hero":"fast"):void 0,title:h.title||`Shot ${M+1}`,narration:h.narration||`Scene ${M+1} exploring ${e.cleanPrompt}.`,caption:h.caption||h.narration||h.title||`Shot ${M+1}`,visualPrompt:h.visualPrompt,chartSpec:h.chartSpec,mermaidSource:h.mermaidSource,tableData:h.tableData,motion:h.motion||(x?"static":i[M%i.length]),transition:h.transition==="cut"||Xe.includes(h.transition)?h.transition:"fade",fitMode:e.qaDrill&&x?"cover":x?"contain":"cover",brightness:e.qaDrill&&M===0?-.35:0,contrast:1,durationSec:typeof h.durationSec=="number"&&h.durationSec>=1.5&&h.durationSec<=18?Number((h.durationSec/(e.speedMul||1)).toFixed(2)):void 0,voice:e.voice==="auto"?de(h.voice||(M%2?"grant":"harper")):de(e.voice),audioSpeed:Number(Math.min(3.5,Math.max(.5,y*(e.speedMul||1))).toFixed(2)),audioVolume:typeof h.audioVolume=="number"?Math.max(.5,Math.min(1.5,h.audioVolume)):1,grade:h.grade||"clean",pipPrompt:h.pipPrompt,pipPos:h.pipPos||"top_right"}});return{plan:{title:r.title||"Polli-Video-Director Film",styleBible:r.styleBible||"cinematic editorial",aspect:e.aspect,voice:e.voice,subStyle:e.subStyle!=="none"?e.subStyle:r.subStyle||"none",subPos:e.subPos||r.subPos||"bottom",subSize:e.subSize||r.subSize||"md",musicPrompt:r.musicPrompt||"subtle cinematic underscore, no vocals",shots:v},modelUsed:p}}async function rt(t,e,s,o,a,d){let l=e.tgtDur>=90?Math.min(6,Math.max(2,Math.ceil(e.tgtDur/60))):1;if(l>1){a(`> [SUBAGENT] Long-form (${e.tgtDur}s): ${l} parallel chapter sub-directors...
+
+`);let n=await Promise.all(Array.from({length:l},(r,p)=>{let g=Math.round(p/l*100),i=Math.round((p+1)/l*100),m=p===0?"ACT 1 ONLY (Opening \u2014 NO outro)":p===l-1?"FINAL ACT ONLY (Climax & Outro \u2014 NO intro repeat)":`ACT ${p+1}/${l} (${g}%-${i}% ONLY)`;return Le(t,{...e,shotCount:Math.max(2,Math.min(8,Math.ceil(e.shotCount/l))),cleanPrompt:`${e.cleanPrompt}
+[SEGMENT ${p+1}/${l}: ${m}]`},s,o,d)}));return{plan:{...n[0].plan,shots:n.flatMap(r=>r.plan.shots).slice(0,60).map((r,p)=>({...r,id:p+1}))},modelUsed:n[0].modelUsed}}return Le(t,e,s,o,d)}var it=(t,e)=>e.videoModel!=="auto"?{model:e.videoModel,costUsd:e.videoModel.includes("h3")?.25:.05}:t.videoTier==="hero"?{model:We,costUsd:.25}:{model:Ye,costUsd:.05};async function nt(t,e,s,o,a,d,l){let n;for(let r of Array.from(new Set([o.imageModel,...pt])))try{let p=await t("pollinations","generateImage",{prompt:e,model:r,size:gt(r,s)},l);return d.push({stage:a,resource:`pollinations:${r}`,tier:"quest",usd:r.includes("schnell")?.002:r.includes("mai-image")?.005:.004}),{url:O(p),modelUsed:r}}catch(p){n=p}throw n instanceof Error?n:new Error("Image generation failed")}async function De(t,e,s,o,a,d){let l=async(r,p,g)=>{try{let i=await t("visuals",r,p,d);return a.push({stage:`Shot ${e.id}`,resource:`visuals:${r}`,tier:"quest",usd:g}),{url:O(i),isVideo:!1,modelUsed:`visuals:${r}`}}catch{return e.engine="ai_image",e.fitMode="cover",null}};if(e.engine==="visuals_chart"&&e.chartSpec){let r=await l("renderChart",{spec:e.chartSpec},5e-4);if(r)return r}if(e.engine==="visuals_diagram"&&e.mermaidSource){let r=await l("renderDiagram",{source:e.mermaidSource},5e-4);if(r)return r}if(e.engine==="visuals_table"&&e.tableData){let r=await l("renderTable",e.tableData,4e-4);if(r)return r}if(e.engine==="ai_video"&&(o.mode==="video"||o.mode==="dynamic")){let r=it(e,o);try{let p=await t("pollinations","generateVideo",{prompt:`${e.visualPrompt||e.title}. ${s.styleBible}`,model:r.model,duration:5,aspectRatio:s.aspect},d);return a.push({stage:`Shot ${e.id}`,resource:`pollinations:${r.model}`,tier:"paid",usd:r.costUsd}),{url:O(p),isVideo:!0,modelUsed:r.model}}catch{e.engine="ai_image",e.fitMode="cover"}}let n=await nt(t,`${e.visualPrompt||e.title}. ${s.styleBible}. Clean editorial framing, no watermark.`,s.aspect,o,`Shot ${e.id}`,a,d);return{url:n.url,isVideo:!1,modelUsed:n.modelUsed}}async function Nt(t,e,s,o,a){let d=e.voice||de(s.voice);try{let l=await t("pollinations","generateAudio",{text:e.narration,model:s.ttsModel,voice:d,response_format:"mp3"},a);return o.push({stage:`Shot ${e.id}`,resource:`pollinations:${s.ttsModel}`,tier:"quest",usd:4e-4}),O(l)}catch{let l=await t("pollinations","generateAudio",{text:e.narration,model:Oe,voice:"nova",response_format:"mp3"},a);return o.push({stage:`Shot ${e.id}`,resource:`pollinations:${Oe}`,tier:"quest",usd:5e-4}),O(l)}}async function xe(t,e,s,o){let a=await t("ffmpeg","probeMedia",{source:e},o);s.push({stage:"Probe",resource:"ffmpeg:probeMedia",tier:"quest",usd:3e-5});try{let d=JSON.parse($e(a)),l=Number(d.format?.duration??d.duration??d.streams?.[0]?.duration??5),n=d.streams?.find(r=>r.codec_type==="video");return{durationSec:Number.isFinite(l)&&l>.5?l:5,width:n?.width,height:n?.height}}catch{return{durationSec:5}}}var Ge=t=>{let e=Math.max(0,Math.round(t*1e3));return`${String(Math.floor(e/36e5)).padStart(2,"0")}:${String(Math.floor(e%36e5/6e4)).padStart(2,"0")}:${String(Math.floor(e%6e4/1e3)).padStart(2,"0")},${String(e%1e3).padStart(3,"0")}`},He=t=>{let e=Math.max(0,Math.round(t*100));return`${Math.floor(e/36e4)}:${String(Math.floor(e%36e4/6e3)).padStart(2,"0")}:${String(Math.floor(e%6e3/100)).padStart(2,"0")}.${String(e%100).padStart(2,"0")}`};function at(t,e,s,o,a){let{w:d,h:l}=ae[a.aspect],n=a.subPos==="top"?8:a.subPos==="center"?5:2,r=a.subSize==="lg"?44:a.subSize==="sm"?26:34,p=(m,v,h,M,_,x,y,w,C,f=48,U=42)=>`Style: Default,DejaVu Sans,${m},${v},&H000000FF,${h},${M},${_},0,0,0,100,100,${x},0,${y},${w},${C},${n},${f},${f},${U},1`,g={cinematic:p(r,"&H00F5F2EB","&H0012100E","&H64000000",0,1,1,2,1),youtube_bold:p(r+4,"&H004EC1F2","&H000A0908","&H96000000",-1,0,1,3.5,2,48,46),neon_box:p(r,"&H00FFFFFF","&H00181613","&HC814110B",-1,0,3,10,0),minimal_lower:p(r-2,"&H00EAE5DC","&H00181613","&H50000000",0,.5,1,1.5,0,56,34),karaoke_gold:p(r+2,"&H006BD6FF","&H0012100E","&H88000000",-1,0,1,3,1.5,48,44)};return`${`[Script Info]
+ScriptType: v4.00+
+PlayResX: ${d}
+PlayResY: ${l}
+WrapStyle: 2
+
+[V4+ Styles]
+Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
+${g[a.subStyle]||g.youtube_bold}
+
+[Events]
+Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text`}
+${t.map((m,v)=>{let h=e[v]+.1,M=Math.min(o-.05,e[v]+s[v]-.15),_=a.aspect==="9:16"?22:36,x=(m.shot.caption||m.shot.narration).replace(/[{}]/g,"").replace(/\s+/g," ").trim().split(" "),y=[],w="";for(let C of x)(w+" "+C).trim().length>_&&w?(y.push(w),w=C):w=(w+" "+C).trim();return w&&y.push(w),`Dialogue: 0,${He(h)},${He(Math.max(h+.4,M))},Default,,0,0,0,,{\\fad(120,120)}${y.slice(0,2).join("\\N")}`}).join(`
+`)}
+`}function Dt(t,e){let s=`(0.5*(1-cos(PI*min(1,on/${e}))))`,o="iw/2-(iw/zoom/2)",a="ih/2-(ih/zoom/2)";return{dolly_push:{z:`1.0+0.12*${s}`,x:o,y:a},zoom_in:{z:`1.0+0.09*${s}`,x:o,y:a},zoom_out:{z:`1.12-0.12*${s}`,x:o,y:a},pan_left:{z:"1.08",x:`(iw-iw/zoom)*(1-${s})`,y:a},pan_right:{z:"1.08",x:`(iw-iw/zoom)*${s}`,y:a},tilt_up:{z:"1.08",x:o,y:`(ih-ih/zoom)*(1-${s})`},tilt_down:{z:"1.08",x:o,y:`(ih-ih/zoom)*${s}`},ken_burns_diag:{z:`1.02+0.10*${s}`,x:`(iw-iw/zoom)*${s}`,y:`(ih-ih/zoom)*(1-${s})`},dramatic_punch:{z:`1.0+0.16*min(1,pow(on/${e},0.45))`,x:o,y:a},handheld_drift:{z:"1.07",x:"iw/2-(iw/zoom/2)+10*sin(on*0.09)",y:"ih/2-(ih/zoom/2)+6*cos(on*0.07)"}}[t]||{z:"1.0",x:o,y:a}}var Ct=t=>t==="warm_cinema"?",eq=saturation=1.12:contrast=1.05,colorbalance=rs=0.04:bs=-0.04":t==="teal_orange"?",eq=contrast=1.08:saturation=1.14,colorbalance=rs=0.05:gs=-0.01:bs=0.05":t==="noir"?",hue=s=0,eq=contrast=1.22":t==="vibrant"?",eq=saturation=1.22:contrast=1.06":"";function lt(t,e,s,o,a,d,l,n=1,r=!1){let{w:p,h:g}=ae[d.aspect],i=Math.round(p*n/2)*2,m=Math.round(g*n/2)*2,v=Math.max(12,Math.ceil(a*K)),h=t.shot.fitMode??(t.shot.engine.startsWith("visuals_")?"contain":"cover"),M=t.shot.brightness??0,_=t.shot.contrast??1,x=(M!==0||_!==1?`,eq=brightness=${M.toFixed(2)}:contrast=${_.toFixed(2)}`:"")+Ct(t.shot.grade),y=s>=0||o>=0?`vb_${l}`:l,w=[],C=`trim=duration=${a.toFixed(2)},setpts=PTS-STARTPTS${x},format=yuv420p[${y}]`;if(t.isVideo)w.push(`[${e}:v]scale=${p}:${g}:${Ee},crop=${p}:${g},setsar=1,fps=${K},tpad=stop_mode=clone:stop_duration=${a.toFixed(2)},${C}`);else if(h==="contain")w.push(`[${e}:v]scale=${Math.round(p*.92)}:${Math.round(g*.88)}:${ft},pad=${p}:${g}:(ow-iw)/2:(oh-ih)/2:color=#0b0f19,setsar=1,loop=loop=${v}:size=1:start=0,fps=${K},${C}`);else if(r||t.shot.motion==="static")w.push(`[${e}:v]scale=${p}:${g}:${Ee},crop=${p}:${g},setsar=1,loop=loop=${v}:size=1:start=0,fps=${K},${C}`);else{let{z:f,x:U,y:T}=Dt(t.shot.motion,v);w.push(`[${e}:v]scale=${i}:${m}:${Ee},crop=${i}:${m},zoompan=z='${f}':x='${U}':y='${T}':d=${v}:s=${p}x${g}:fps=${K},setsar=1,${C}`)}if(s>=0){let f=o>=0?`vp_${l}`:l,U=Math.round(p*.28/2)*2,T=t.shot.pipPos==="bottom_right"?"W-w-24:H-h-42":t.shot.pipPos==="top_left"?"24:24":"W-w-24:24";w.push(`[${s}:v]scale=${U}:-2,pad=iw+6:ih+6:3:3:color=#f2c14e,setsar=1,loop=loop=${v}:size=1:start=0,fps=${K},trim=duration=${a.toFixed(2)},setpts=PTS-STARTPTS[pip_${l}]`,`[${y}][pip_${l}]overlay=${T}:shortest=1,setsar=1,format=yuv420p[${f}]`),y=f}if(o>=0){let f=d.subPos==="top"?"36":d.subPos==="center"?"(H-h)/2":"H-h-36";w.push(`[${y}][${o}:v]overlay=(W-w)/2:${f}:format=auto,setsar=1,format=yuv420p[${l}]`)}return w}var ne=t=>t.map(e=>{let s=Math.min(3.5,Math.max(.5,Number(e.shot.audioSpeed)||1)),o=Number.isFinite(e.audDur)&&e.audDur>.2?e.audDur:4.5;return e.shot.durationSec?Math.max(1.2,Number(Math.max(e.shot.durationSec,o/s+.12).toFixed(2))):Math.max(1.5,Number((o/s+.35).toFixed(2)))});function Ce(t,e,s,o,a){let{w:d}=ae[e.aspect],l=[],n=ne(t),r=n[0],p=0,g=[0],i=[Number((n[0]*.5).toFixed(2))],m=[],v=new Set(Xe);for(let y=1;y<t.length;y++){let w=t[y].shot.transition||"fade",C=w==="cut"?.04:Math.min(o,n[y-1]*.28,n[y]*.28),f=Math.max(p+.2,Number((r-C).toFixed(2)));p=f,m.push({idx:y,td:C,offset:f,tr:w==="cut"||!v.has(w)?"fade":w}),g.push(f),i.push(Number((f+n[y]*.5).toFixed(2))),r=f+n[y]}let h=Number(r.toFixed(2)),M=0;for(let y=0;y<t.length;y++){let w=t[y],C=M++,f=M++,U=w.pipUrl?M++:-1;l.push(...lt(w,C,U,-1,n[y],e,`v${y}`,1.12));let T=Math.round((g[y]+.1)*1e3),b=Math.min(3.5,Math.max(.5,Number(w.shot.audioSpeed)||1)),N=Math.min(2,Math.max(.2,Number(w.shot.audioVolume)||1));l.push(`[${f}:a]${ge}${Ze(b)}${Math.abs(N-1)>.02?`,volume=${N.toFixed(2)}`:""},adelay=${T}|${T},asetpts=PTS-STARTPTS[a${y}]`)}let _="v0";for(let y of m){let w=y.idx===t.length-1?"vchain":`vx${y.idx}`;l.push(`[${_}][v${y.idx}]xfade=transition=${y.tr}:duration=${y.td.toFixed(2)}:offset=${y.offset.toFixed(2)}[${w}]`),_=w}t.length===1&&l.push("[v0]copy[vchain]"),l.push(`color=c=#f2c14e:s=${d}x4:r=${K}:d=${h.toFixed(2)}[pbar]`,`[vchain][pbar]overlay=x='-W+(W*t/${h.toFixed(2)})':y=H-4:shortest=1${a?",ass=subtitles.ass":""},setsar=1,format=yuv420p[vout]`),l.push(t.length===1?`[a0]apad=whole_dur=${h.toFixed(2)},atrim=0:${h.toFixed(2)},${ke}[narration]`:`${t.map((y,w)=>`[a${w}]`).join("")}amix=inputs=${t.length}:duration=longest:normalize=0,apad=whole_dur=${h.toFixed(2)},atrim=0:${h.toFixed(2)},${ke}[narration]`),s!==null?l.push(Fe(s,h),`[narration][bgm]amix=inputs=2:duration=first:normalize=0:dropout_transition=2,alimiter=limit=0.95,${ce}[aout]`):l.push(`[narration]${ce}[aout]`);let x=t.map((y,w)=>{let C=g[w]+.1,f=Math.min(h-.05,g[w]+n[w]-.15);return`${w+1}
+${Ge(C)} --> ${Ge(Math.max(C+.4,f))}
+${y.shot.caption||y.shot.narration}
+`}).join(`
+`);return{filtergraph:l.join(`;
+`),srt:x,ass:e.subStyle!=="none"?at(t,g,n,h,e):"",totalDurationSec:h,shotMidpointsSec:i}}async function Je(t,e,s,o,a){try{await pe(t,{"filtergraph.txt":e,"subtitles.srt":s},a),o.push({stage:"Compositor",resource:"computer:javascript",tier:"quest",usd:2e-4});let d=O((await ee(t,"assets publish /workspace/polli-director/filtergraph.txt",a)).r);o.push({stage:"Compositor",resource:"computer:bash",tier:"quest",usd:2e-4});let l=null;try{l=O((await ee(t,"assets publish /workspace/polli-director/subtitles.srt",a)).r)}catch{}return{scriptUrl:d,srtUrl:l}}catch{return{scriptUrl:null,srtUrl:null}}}function Qe(t,e,s,o,a=-1,d){let l=t.pipUrl&&!d?.strip_pip?2:-1,n=lt(t,0,l,a,e,s,"v0",1,!!d?.static_motion),r=Math.min(.28,e*.18);n.push(`[v0]fade=t=in:st=0:d=${r.toFixed(2)},fade=t=out:st=${Math.max(.1,e-r).toFixed(2)}:d=${r.toFixed(2)}${o&&!d?.strip_ass?`,ass=${o}`:""},setsar=1,format=yuv420p[vout]`);let p=Math.min(3.5,Math.max(.5,Number(t.shot.audioSpeed)||1)),g=Math.min(2,Math.max(.2,Number(t.shot.audioVolume)||1));return n.push(d?.safe_audio?`[1:a]${ge},apad=whole_dur=${e.toFixed(2)},atrim=0:${e.toFixed(2)}[aout]`:`[1:a]${ge}${Ze(p)}${Math.abs(g-1)>.02?`,volume=${g.toFixed(2)}`:""},apad=whole_dur=${e.toFixed(2)},atrim=0:${e.toFixed(2)},${ke}[aout]`),n.join(";")}async function jt(t,e,s,o,a){try{return(await ze(t,ue,[{role:"system",content:`FFmpeg Self-Healing Agent (${s} shots). Return ONLY JSON: {"strip_ass":bool,"strip_subs":bool,"strip_pip":bool,"strip_music":bool,"static_motion":bool,"safe_audio":bool,"note":"<=12 words"}`},{role:"user",content:e.slice(0,900)}],o,a)).data}catch{return{strip_ass:!0,strip_subs:!0,strip_pip:!1,strip_music:!1,static_motion:!0,safe_audio:!0,note:"Safe static fallback"}}}async function je(t,e,s,o,a,d,l,n,r,p,g,i,m,v,h){let M=e.some(u=>!!u.pipUrl),_=!!(d&&!h?.strip_ass&&!h?.strip_subs),x=ne(e),y=x.reduce((u,c)=>u+c,0),w=g&&(p?.heavyMode==="on"||e.length>4||y>28||(p?.tgtDur??0)>28||_||M||!!h),C=async u=>{if(!g)return{ok:!1,err:"no plan"};try{await ee(t,"command -v ffmpeg >/dev/null 2>&1 || exit 42",r)}catch{return{ok:!1,err:"NO_VFS_FFMPEG"}}try{let c={"subtitles.srt":a},k=[];_&&!u?.strip_ass&&!u?.strip_subs&&(c["subtitles.ass"]=d);for(let P=0;P<e.length;P++){let D="";_&&!u?.strip_ass&&!u?.strip_subs&&(D=`sub_${P}.ass`,c[D]=at([e[P]],[0],[x[P]],x[P],g)),c[`fg_${P}.txt`]=Qe(e[P],x[P],g,D||void 0,-1,u),k.push(`file '/workspace/polli-director/seg_${P}.mp4'`)}c["list.txt"]=k.join(`
+`)+`
+`,c["jobs.json"]=JSON.stringify(e.map((P,D)=>({i:D,v:P.visualUrl,a:P.audioUrl,p:u?.strip_pip?"":P.pipUrl||""}))),await pe(t,c,r);for(let P=0;P<e.length;P+=3){let D=Math.min(e.length,P+3),j=["set -e","cd /workspace/polli-director",`node -e 'const f=require("fs"),c=require("child_process"),dl=async(u,p)=>{for(let k=0;k<2;k++){const r=await fetch(u);if(r.ok)return f.writeFileSync(p,Buffer.from(await r.arrayBuffer()));}throw Error(u)};Promise.all(JSON.parse(f.readFileSync("jobs.json","utf8")).slice(${P},${D}).map(async j=>{await dl(j.v,"v_"+j.i);await dl(j.a,"a_"+j.i);if(j.p)await dl(j.p,"p_"+j.i);const I=["-i","v_"+j.i,"-i","a_"+j.i,...(j.p?["-i","p_"+j.i]:[])],g=x=>c.execFileSync("ffmpeg",["-y",...I,"-filter_complex_script",x,"-map","[vout]","-map","[aout]",...ENC,"-r","24","-video_track_timescale","24000",...AENC,"seg_"+j.i+".mp4"],{stdio:"pipe"});try{g("fg_"+j.i+".txt")}catch{f.writeFileSync("n_"+j.i+".txt",f.readFileSync("fg_"+j.i+".txt","utf8").replace(/,ass=sub_\\d+\\.ass/g,""));g("n_"+j.i+".txt")}})).catch(e=>{console.error(e.stderr?""+e.stderr:e);process.exit(1)})'`].join(" && ");await ee(t,j,r),i?.(`> [STAGE 3] VFS encoded segments ${D}/${e.length}...
+`)}let F=["set -e","cd /workspace/polli-director"];s&&!u?.strip_music?F.push(`node -e 'fetch(${JSON.stringify(s)}).then(r=>r.arrayBuffer()).then(b=>require("fs").writeFileSync("bgm.mp3",Buffer.from(b)))'`,`ffmpeg -y -f concat -safe 0 -i list.txt -i bgm.mp3 -filter_complex "${Fe(1,y)};[0:a][bgm]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95,${ce}[aout]" -map 0:v -map "[aout]" -c:v copy -c:a aac -b:a 128k -movflags +faststart heavy_cut.mp4`):F.push("ffmpeg -y -f concat -safe 0 -i list.txt -c copy -movflags +faststart heavy_cut.mp4"),F.push("assets publish /workspace/polli-director/heavy_cut.mp4");let R=O((await ee(t,F.join(" && "),r)).r),H=null;try{H=O((await ee(t,"assets publish /workspace/polli-director/subtitles.srt",r)).r)}catch{}return l.push({stage:n,resource:"computer:bash",tier:"quest",usd:5e-4}),{ok:!0,videoUrl:R,srtUrl:H}}catch(c){return{ok:!1,err:c instanceof Error?c.message:String(c)}}},f=async u=>{if(!g)throw new Error("Missing plan");let{w:c,h:k}=ae[g.aspect],F=[],R=_&&!u?.strip_subs&&!u?.strip_ass?await kt(t,e,g,l,r):[];R.some(Boolean)&&i?.(`> [COMPUTER:MCP] Rendered ${R.filter(Boolean).length} PNG subs (${g.subStyle})
+`);for(let B=0;B<e.length;B+=3){let z=await Promise.all(e.slice(B,B+3).map(async(X,be)=>{let Q=B+be,q=[X.visualUrl,X.audioUrl,...X.pipUrl&&!u?.strip_pip?[X.pipUrl]:[]],le=R[Q]||"",Se=le?q.length:-1;le&&q.push(le);let ve=Qe(X,x[Q],g,void 0,Se,u);return O(await t("ffmpeg","runFfmpeg",{sources:q,args:[...q.flatMap((Me,A)=>["-i",`input${A}`]),"-filter_complex",ve,"-map","[vout]","-map","[aout]",...Ue,"-r","24",...Ae],outputExtension:"mp4"},r))}));F.push(...z),i?.(`> [STAGE 3] Cloud encoded segments ${F.length}/${e.length}...
+`)}let H=!!(s&&!u?.strip_music),P=[...F,...H?[s]:[]],D=F.map((B,z)=>`[${z}:v]scale=${c}:${k},setsar=1,fps=${K},format=yuv420p[sv${z}];[${z}:a]${ge}[sa${z}]`).join(";"),j=F.map((B,z)=>`[sv${z}][sa${z}]`).join(""),_e=F.length,J=H?`${D};${j}concat=n=${F.length}:v=1:a=1[vout][nar];${Fe(_e,y)};[nar][bgm]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95,${ce}[aout]`:`${D};${j}concat=n=${F.length}:v=1:a=1[vout][aout]`,Y=[...P.flatMap((B,z)=>["-i",`input${z}`])],te=null;if(J.length>Be){let B=await Je(t,J,a,l,r);te=B.srtUrl,B.scriptUrl?(Y.push("-filter_complex_script",`input${P.length}`),P.push(B.scriptUrl)):Y.push("-filter_complex",J)}else{Y.push("-filter_complex",J);try{await pe(t,{"subtitles.srt":a},r),te=O((await ee(t,"assets publish /workspace/polli-director/subtitles.srt",r)).r)}catch{}}Y.push("-map","[vout]","-map","[aout]",...Ue,...Ae,"-movflags","+faststart");let W=await t("ffmpeg","runFfmpeg",{sources:P,args:Y,outputExtension:"mp4"},r);return l.push({stage:n,resource:"ffmpeg:runFfmpeg",tier:"quest",usd:4e-4}),{videoUrl:O(W),srtUrl:te}};if(w){let u=await C(h);if(u.ok&&u.videoUrl)return{videoUrl:u.videoUrl,srtUrl:u.srtUrl??null,usedScript:!0,usedComp:!0};u.err==="NO_VFS_FFMPEG"?i?.(`> [STAGE 3] Cloud FFmpeg + PNG Subtitles...
+`):i?.(`> [AGENT:HEAL] VFS fallback (${u.err?.slice(0,60)}) -> Cloud FFmpeg...
+`);try{let c=await f(h);return{videoUrl:c.videoUrl,srtUrl:c.srtUrl,usedScript:!1,usedComp:!1}}catch(c){if(m&&v&&!h){i?.(`> [AGENT:HEAL] Render error \u2014 diagnosing & repairing...
+`);let k=await jt(m,c instanceof Error?c.message:String(c),e.length,v,r);i?.(`> [AGENT:HEAL] Repair: ${k.note||"safe mode"}...
+`);let F=await f(k);return{videoUrl:F.videoUrl,srtUrl:F.srtUrl,usedScript:!1,usedComp:!1}}throw c}}let U=[],T=[];for(let u of e)T.push("-i",`input${U.length}`),U.push(u.visualUrl),T.push("-i",`input${U.length}`),U.push(u.audioUrl),u.pipUrl&&(T.push("-i",`input${U.length}`),U.push(u.pipUrl));s&&(T.push("-i",`input${U.length}`),U.push(s));let b=o.replace(/,ass=subtitles\.ass/g,""),N=b.replace(/\n/g,""),$=!1,S=null;if(N.length>Be){let u=await Je(t,b,a,l,r);if(!u.scriptUrl)throw new Error("Filtergraph publish failed");S=u.srtUrl,T.push("-filter_complex_script",`input${U.length}`),U.push(u.scriptUrl),$=!0}else T.push("-filter_complex",N);T.push("-map","[vout]","-map","[aout]",...Ue,...Ae,"-movflags","+faststart");try{let u=await t("ffmpeg","runFfmpeg",{sources:U,args:T,outputExtension:"mp4"},r);return l.push({stage:n,resource:"ffmpeg:runFfmpeg",tier:"quest",usd:25e-5}),{videoUrl:O(u),srtUrl:S,usedScript:$,usedComp:!1}}catch(u){let c=await C(h);if(c.ok&&c.videoUrl)return{videoUrl:c.videoUrl,srtUrl:c.srtUrl??null,usedScript:!0,usedComp:!0};if(g){let k=await f({static_motion:!0});return{videoUrl:k.videoUrl,srtUrl:k.srtUrl,usedScript:!1,usedComp:!1}}throw u}}async function Te(t,e,s,o,a,d){let l=s<=4?2:3,n=Math.ceil(s/l),r=Math.max(.1,Number((s/Math.max(1,o)).toFixed(3))),p=await t("ffmpeg","runFfmpeg",{sources:[e],args:["-i","input0","-vf",`fps=${r},scale=480:-2,tile=${l}x${n}`,"-frames:v","1"],outputExtension:"png"},d);return a.push({stage:"Visual QA",resource:"ffmpeg:runFfmpeg",tier:"quest",usd:6e-5}),O(p)}async function Ie(t,e,s,o,a,d,l){let n=s.shots.map((g,i)=>`Shot ${i+1} (${g.engine}, motion=${g.motion}, fit=${g.fitMode}): ${g.title}`).join(`
+`),{data:r,modelUsed:p}=await ze(t,ue,[{role:"system",content:'Video QA Critic. Return JSON: {"pass":bool,"score":1-10,"summary":"","findings":[{"shotIndex":0,"severity":"high|medium|low","issue":"","fixAction":"switch_to_contain|adjust_exposure|regenerate_image|reduce_transition|none","newPrompt":"","brightnessDelta":0.06,"contrastDelta":1.08}]}. Dark UI ok.'},{role:"user",content:[{type:"text",text:`Film: "${s.title}" (${s.aspect}). Expected: ${a}s, probed: ${o.durationSec.toFixed(2)}s.
+${n}`},{type:"image_url",image_url:{url:e}}]}],d,l);return{review:{pass:!!r.pass,score:Number(r.score)||8,summary:r.summary||"Inspected.",findings:Array.isArray(r.findings)?r.findings:[]},modelUsed:p}}function ut(t,e){if(!t.plan||!t.assets?.length)return"No saved project to edit.";if(e.music===!1&&(t.musicUrl=null),ye.includes(e.sub_style)&&(t.plan.subStyle=e.sub_style),["bottom","center","top"].includes(e.sub_pos)&&(t.plan.subPos=e.sub_pos),["sm","md","lg"].includes(e.sub_size)&&(t.plan.subSize=e.sub_size),Array.isArray(e.keep_shots)&&e.keep_shots.length){let n=new Set(e.keep_shots.map(Number));t.assets=t.assets.filter(r=>n.has(r.shot.id))}if(Array.isArray(e.drop_shots)&&e.drop_shots.length){let n=new Set(e.drop_shots.map(Number));t.assets=t.assets.filter(r=>!n.has(r.shot.id))}if(Array.isArray(e.shot_patches))for(let n of e.shot_patches){let r=t.assets.find(p=>p.shot.id===Number(n.id));r&&(n.motion&&(r.shot.motion=n.motion),n.fitMode&&(r.shot.fitMode=n.fitMode),typeof n.audioSpeed=="number"&&(r.shot.audioSpeed=Math.max(.5,Math.min(3.5,n.audioSpeed))),typeof n.durationSec=="number"&&(r.shot.durationSec=Math.max(1.2,n.durationSec)),n.caption&&(r.shot.caption=n.caption),typeof n.brightness=="number"&&(r.shot.brightness=n.brightness),typeof n.contrast=="number"&&(r.shot.contrast=n.contrast))}t.assets.forEach((n,r)=>{n.shot.id=r+1}),t.plan.shots=t.assets.map(n=>n.shot);let s=typeof e.speed_multiplier=="number"&&e.speed_multiplier>0?Math.max(.5,Math.min(3.5,e.speed_multiplier)):1,o=ne(t.assets).reduce((n,r)=>n+r,0),a=typeof e.target_duration_sec=="number"&&e.target_duration_sec>=8&&o>e.target_duration_sec?Math.min(3.5,o/e.target_duration_sec):1,d=Math.min(3.5,Math.max(.5,s!==1?s:a));Math.abs(d-1)>.03&&t.assets.forEach(n=>{n.shot.audioSpeed=Number(Math.min(3.5,Math.max(.5,(n.shot.audioSpeed||1)*d)).toFixed(2)),n.shot.durationSec&&(n.shot.durationSec=Number(Math.max(1.2,n.shot.durationSec/d).toFixed(2)))});let l=ne(t.assets).reduce((n,r)=>n+r,0).toFixed(2);return`Updated ${t.assets.length} shots ($0 regen) \xB7 speed=${d.toFixed(2)}x \xB7 est=${l}s \xB7 sub=${t.plan.subStyle}`}async function ct(t,e,s,o,a,d,l,n,r){let p=e.assets.filter(i=>l?l.has(i.shot.id):n||!i.visualUrl||!i.audioUrl),g=[];a(`> Stage 2: Generating ${p.length} visuals (${s.imageModel}) & MAI Voice narration (batched)...
+`);for(let i=0;i<p.length;i+=3)await Promise.all(p.slice(i,i+3).map(async m=>{try{let[v,h,M]=await Promise.all([m.visualUrl&&!n&&!l?Promise.resolve({url:m.visualUrl,isVideo:m.isVideo,modelUsed:m.modelUsed}):De(t,m.shot,e.plan,s,o,d),m.audioUrl&&!n?Promise.resolve(m.audioUrl):Nt(t,m.shot,s,o,d),m.shot.pipPrompt&&(!m.pipUrl||n)?nt(t,`${m.shot.pipPrompt}. ${e.plan.styleBible}`,"16:9",s,`Shot ${m.shot.id} PiP`,o,d).then(x=>x.url).catch(()=>{}):Promise.resolve(m.pipUrl)]),_=await xe(t,h,o,d).catch(()=>({durationSec:m.shot.durationSec||4.5}));m.visualUrl=v.url,m.isVideo=v.isVideo,m.modelUsed=v.modelUsed,m.audioUrl=h,m.pipUrl=M,m.audDur=_.durationSec}catch(v){g.push({id:m.shot.id,error:v instanceof Error?v.message:String(v)})}})),a(`> [STAGE 2] Ready: ${e.assets.filter(m=>m.visualUrl&&m.audioUrl).length}/${e.assets.length} shots
+`);if((r===!0||s.hasMusic&&r!==!1)&&!e.musicUrl){let i=Math.min(30,e.assets.length*6);e.musicUrl=await t("pollinations","generateAudio",{text:e.plan.musicPrompt||"subtle cinematic underscore",model:s.musicModel,duration:i,instrumental:!0},d).then(m=>(o.push({stage:"Music",resource:`pollinations:${s.musicModel}`,tier:"paid",usd:Number((i*.0025).toFixed(4))}),O(m))).catch(()=>null)}return g}async function Tt(t,e,s,o,a,d,l,n,r,p,g){let i={plan:null,assets:[],musicUrl:null,lastVideo:null,lastSrt:null,lastSheet:null,subBrief:"",resCtx:""};if(l){let _=Ne(l);i.plan=_.plan,i.assets=_.assets,i.musicUrl=_.musicUrl}let m=async()=>{if(i.assets.length)return!0;let _=await st(e,g);if(_){let x=Ne(_);return i.plan=x.plan,i.assets=x.assets,i.musicUrl=x.musicUrl,!0}return!1},v=async()=>{if(!i.plan||!i.assets.length)return;let _=et(i.plan,i.assets,i.musicUrl);await pe(e,{"manifest.json":_},g).catch(()=>{}),p(`> [ASSET:SAVED] ${i.assets.length} shots locked
+<<MEDIA_MANIFEST>>${_}<</MEDIA_MANIFEST>>
+`)},M=[{role:"system",content:`You are Polli-Video-Director v10.0, an autonomous self-healing AI Film Director (GPT-6.1 Terra, up to 12 tool steps).
+- Reply directly to chat, explain [PREVIOUS RUN ERROR], or ask questions. NEVER render on greetings, error questions, or DESIGN.md.
+- Tools: web_search, delegate_subagents (1-6), save_design_spec, get_session_links ($0), computer_workspace (js/bash).
+- Video pipeline: plan_storyboard -> generate_media (reuses saved shots; retry only failed shot_ids) -> edit_project ($0 regen: 2x/3x speed, duration, subs, keep/drop, patches) -> render_video (SAR 1:1 + PNG subs; on ok:false read stderr & self-heal with static_motion/safe_audio/strip_subs/strip_pip/strip_music) -> inspect_video_qa -> reply with MP4/.srt/Sheet URLs.
+- If SAVED MANIFEST exists and user asks to retry/speed up/compress/restyle/swap: use edit_project + render_video ($0 regen)!${Object.keys(a).length?`
+Defaults:${JSON.stringify(a)}`:""}${d?`
+DESIGN.md:${d.slice(0,220)}`:""}${i.assets.length?`
+SAVED MANIFEST: "${i.plan?.title}" (${i.assets.length} shots, ~${ne(i.assets).reduce((_,x)=>_+x,0).toFixed(1)}s). Use edit_project + render_video ($0 regen)!`:""}`},...s.messages.slice(-8).map(_=>({role:_.role,content:_.role==="assistant"&&_.content.length>2200?`${fe(_.content).text.slice(0,1400)}
 ...[trimmed]...
-${m.content.slice(-700)}`:stripTags(m.content).text,
-})),
-];
-let subBrief="",resCtx="";
-for(let step=0;step<4;step++){
-let respJson:{choices?:Array<{message?:{content?:string|null;tool_calls?:Array<{id?:string;function?:{name?:string;arguments?:string}}>}}>;usage?:{prompt_tokens?:number;completion_tokens?:number}}|null=null;
-let usedModel=PLAN_M[0];
-for(const modelId of PLAN_M){
-try{
-const res=await polli("/v1/chat/completions",{method:"POST",headers:JH,body:JSON.stringify({model:modelId,messages:msgs,tools:TOOLS,tool_choice:"auto",temperature:0.25}),signal:sig});
-if(!res.ok)continue;
-respJson=(await res.json())as typeof respJson;
-usedModel=modelId;
-break;
-}catch{continue;}
-}
-if(!respJson)return null;
-usage.input +=respJson.usage?.prompt_tokens??0;usage.output +=respJson.usage?.completion_tokens??0;
-const msg=respJson.choices?.[0]?.message;
-const tcs=msg?.tool_calls??[];
-if(!tcs.length){
-const c=(msg?.content??"").trim();
-if(c&&!c.startsWith('{"title":'))return{action:"reply",text:c,modelUsed:usedModel};
-return null;
-}
-msgs.push({role:"assistant",content:msg?.content??null,tool_calls:tcs});
-for(const tc of tcs){
-const name=tc.function?.name||"";
-let a={};
-try{a=tc.function?.arguments?(JSON.parse(tc.function.arguments)as Record<string,any>):{};}catch{}
-if(name==="get_session_links")return{action:"get_session_links",modelUsed:usedModel};
-if(name==="save_design_spec"){
-const md=String(a.markdown||"").trim();
-const title=String(a.title||"Channel DESIGN.md");
-emit(`> [AGENT:DESIGN] Drafted reusable DESIGN.md: ${title}
-### ${title}
+${fe(_.content).text.slice(-700)}`:fe(_.content).text}))];for(let _=0;_<12;_++){let x=null,y=ue[0];for(let f of ue)try{let U=await t("/v1/chat/completions",{method:"POST",headers:Ve,body:JSON.stringify({model:f,messages:M,tools:At,tool_choice:"auto",temperature:.25}),signal:g});if(!U.ok)continue;x=await U.json(),y=f;break}catch{continue}if(!x)return{handled:!1,fallbackAction:null};r.input+=x.usage?.prompt_tokens??0,r.output+=x.usage?.completion_tokens??0;let w=x.choices?.[0]?.message,C=w?.tool_calls??[];if(!C.length){let f=(w?.content??"").trim();return f&&!f.startsWith('{"title":')?(p(f),{handled:!0}):{handled:!1,fallbackAction:null}}M.push({role:"assistant",content:w?.content??null,tool_calls:C});for(let f of C){let U=f.function?.name||"",T=f.id||`tc_${_}`,b={};try{b=f.function?.arguments?JSON.parse(f.function.arguments):{}}catch{}let N=$=>{M.push({role:"tool",tool_call_id:T,content:typeof $=="string"?$:JSON.stringify($)})};if(U==="get_session_links")return p(tt(s.allAsst)),{handled:!0};if(U==="save_design_spec"){let $=String(b.markdown||"").trim(),S=String(b.title||"Channel DESIGN.md");return p(`> [AGENT:DESIGN] Drafted reusable DESIGN.md: ${S}
+### ${S}
 \`\`\`design-md
-${md}
+${$}
 \`\`\`
-Click **Apply to DESIGN.md** to lock this flavor into your studio, or tell me what to tweak!`);
-return{action:"reply",text:"",modelUsed:usedModel};
-}
-if(name==="plan_video")return{action:"plan_video",args:a,subBrief,resCtx,modelUsed:usedModel};
-if(name==="produce_video")return{action:"produce_video",args:a,subBrief,resCtx,modelUsed:usedModel};
-if(name==="web_search"||name==="web_research"){
-const q=String(a.query||"");
-emit(`> [AGENT:TOOL] Exa web search: "${q}"
-`);
-const found=await exaSearch(mcp,q,[],sig);
-if(found)resCtx=`${resCtx}\n${found}`.trim();
-msgs.push({role:"tool",tool_call_id:tc.id||`tc_${step}`,content:found||"No results found."});
-continue;
-}
-if(name==="delegate_subagents"){
-const tasks=Array.isArray(a.tasks)?(a.tasks as Array<{role?:string;instruction?:string}>).slice(0,6):[];
-const results=await Promise.all(tasks.map(async(t,i)=>{
-const role=String(t.role||`Specialist ${i + 1}`).slice(0,40);
-const inst=String(t.instruction||"Assist director").slice(0,260);
-emit(`> [SUBAGENT:START] ${role} | ${inst.slice(0, 90)}
-`);
-const out=await runSubagent(polli,role,inst,designSpec||resCtx,usage,sig);
-emit(`> [SUBAGENT:DONE] ${role} | ${out.replace(/\s+/g, " ").slice(0, 90)}
-`);
-return `[${role}]: ${out}`;
-}));
-const joined=results.join("\n\n");
-subBrief=`${subBrief}\n${joined}`.trim();
-msgs.push({role:"tool",tool_call_id:tc.id||`tc_${step}`,content:joined||"Subagents finished."});
-continue;
-}
-msgs.push({role:"tool",tool_call_id:tc.id||`tc_${step}`,content:"Unknown tool."});
-}
-}
-return null;
-}
-const mcpText=(r:any)=>(r.content??[]).filter((b:any)=>b.type==="text").map((b:any)=>b.text).join("\n");
-function mcpUrl(r:any){
-if(r.isError)throw new Error(mcpText(r)||"MCP tool error");
-for(const b of r.content??[])if(b.type==="resource_link"&&typeof b.uri==="string")return b.uri;
-for(const b of r.content??[])if(b.type==="text"&&typeof b.text==="string"){
-try{const p=JSON.parse(b.text)as{url?:string};if(typeof p.url==="string")return p.url;}
-catch{const m=b.text.match(/https:\/\/media\.pollinations\.ai\/[^\s"'<>]+/);if(m)return m[0];}
-}
-throw new Error("MCP tool did not return a hosted media URL");
-}
-function parseJson<T>(raw:string):T{
-const c=raw.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/i,"").trim();
-try{return JSON.parse(c)as T;}
-catch{const s=c.indexOf("{"),e=c.lastIndexOf("}");if(s>=0&&e>s)return JSON.parse(c.slice(s,e + 1))as T;throw new Error("Invalid JSON from model");}
-}
-async function chatJson<T>(polli:any,models:readonly string[],messages,usage:any,sig:AbortSignal){
-let err:Error|undefined;
-for(const m of models){
-try{
-const r=await polli("/v1/chat/completions",{method:"POST",headers:JH,body:JSON.stringify({model:m,messages,temperature:0.3,response_format:{type:"json_object"}}),signal:sig});
-if(!r.ok)throw new Error(`Chat ${m} failed (${r.status}): ${(await r.text().catch(() => "")).slice(0, 160)}`);
-const j=(await r.json())as{choices?:Array<{message?:{content?:string}}>;usage?:{prompt_tokens?:number;completion_tokens?:number}};
-usage.input +=j.usage?.prompt_tokens??0;usage.output +=j.usage?.completion_tokens??0;
-return{data:parseJson<T>(j.choices?.[0]?.message?.content??""),modelUsed:m};
-}catch(e){err=e instanceof Error?e:new Error(String(e));}
-}
-throw err??new Error("All models failed");
-}
-async function exaSearch(mcp:any,query:string,costs:any[],sig:AbortSignal){
-try{
-const res=await mcp("exa","web_search_exa",{query,numResults:5},sig);
-costs.push({stage:"Research",resource:"exa:web_search_exa",tier:"quest",usd:0.007});
-return mcpText(res).slice(0,3200);
-}catch{return "";}
-}
-async function planProd(polli:any,opts:any,resCtx:string,usage:any,sig:AbortSignal){
-const engineRule=opts.mode==="dynamic"
-?`DYNAMIC MODE: Decide shot-by-shot! Use "ai_image" (with camera motion) for crisp scenes, "visuals_*" for data/diagrams, and "ai_video" (videoTier "hero"/"fast", max 2 shots) ONLY where real motion truly elevates the story.`
-:opts.mode==="video"
-?`Use "ai_video" for 1-2 hero motion shots (videoTier "hero"/"fast"), "visuals_chart"/"visuals_diagram" for 1 explainer, "ai_image" for rest.`
-:`IMAGE-ONLY MODE: NEVER use "ai_video". Blend "ai_image" (MAI Image 2.7 Flash with varied camera motions) + 1-2 code visuals ("visuals_chart", "visuals_diagram", "visuals_table").`;
-const voiceRule=opts.voice==="auto"
-?`AUTO VOICE CASTING: Assign distinct MAI voices per shot ("en-US-Harper", "en-US-Grant", "en-GB-Emily", "en-IN-Priya", "en-IN-Dhruv", "en-US-Jasper") with per-shot audioSpeed (0.9-1.25) and audioVolume (0.85-1.2).`
-:`Use voice "${opts.voice}" (you may still vary audioSpeed 0.92-1.2 and audioVolume 0.9-1.15 for energy).`;
-const designRule=opts.designSpec?`\nUSER DESIGN.md SPEC (FOLLOW STRICTLY):\n${opts.designSpec.slice(0, 1200)}`:"";
-const researchRule=resCtx?`\nLIVE EXA WEB RESEARCH FACTS (GROUND SCRIPT IN THESE):\n${resCtx.slice(0, 1800)}`:"";
-const sys=`You are Polli-Video-Director v8.0 (YouTube-grade Director & Editor). Return ONLY valid JSON:
-{"title":"Title","styleBible":"Visual aesthetic","aspect":"${opts.aspect}","voice":"${opts.voice}","subStyle":"${opts.subStyle}","subPos":"${opts.subPos}","subSize":"${opts.subSize}","musicPrompt":"Instrumental mood","shots":[{"id":1,"engine":"ai_image|visuals_chart|visuals_diagram|visuals_table|ai_video","videoTier":"hero|fast","title":"2-5 words","narration":"8-22 words","caption":"Punchy subtitle","durationSec":4.5,"voice":"en-US-Harper","audioSpeed":1.05,"audioVolume":1.0,"grade":"clean|warm_cinema|teal_orange|noir|vibrant","visualPrompt":"Rich prompt (omit for visuals_*)","pipPrompt":"Optional PiP inset prompt for YouTube explainers","pipPos":"top_right|bottom_right|top_left","chartSpec":{},"mermaidSource":"Mermaid <=5 nodes","tableData":{"title":"","headers":[],"rows":[]},"motion":"dolly_push|zoom_in|zoom_out|pan_left|pan_right|tilt_up|tilt_down|ken_burns_diag|dramatic_punch|handheld_drift|static","transition":"fade|dissolve|wipeleft|wiperight|slideright|slideleft|smoothleft|smoothright|circleopen|zoomin|cut"}]}
-Rules: Plan exactly ${opts.shotCount} cohesive shots. ${engineRule} ${voiceRule} Vary durationSec intentionally (2-3s punchy B-roll beats, 4-7s explainer beats). Vary motion & transitions; set visuals_* motion="static". Crisp Mermaid <=5 nodes.${designRule}${researchRule}`;
-const{data,modelUsed}=await chatJson<ProdPlan>(polli,PLAN_M,[{role:"system",content:sys},{role:"user",content:opts.cleanPrompt}],usage,sig);
-const shots=Array.isArray(data.shots)?data.shots.slice(0,Math.max(6,opts.shotCount)):[];
-if(shots.length<2)throw new Error("Planner returned fewer than 2 shots");
-const motions=["dolly_push","ken_burns_diag","pan_right","dramatic_punch","zoom_out","tilt_up","handheld_drift","pan_left"];
-let aiVid=0;
-const normalized=shots.map((s,i)=>{
-let eng=s.engine==="ai_video"&&opts.mode!=="video"&&opts.mode!=="dynamic"?"ai_image":s.engine??"ai_image";
-if(eng==="ai_video"&&++aiVid>2)eng="ai_image";
-const isVis=eng.startsWith("visuals_");
-return{
-id:i + 1,engine:eng,
-videoTier:eng==="ai_video"?s.videoTier??(aiVid===1?"hero":"fast"):undefined,
-title:s.title||`Shot ${i + 1}`,
-narration:s.narration||`Scene ${i + 1} exploring ${opts.cleanPrompt}.`,
-caption:s.caption||s.narration||s.title||`Shot ${i + 1}`,
-visualPrompt:s.visualPrompt,chartSpec:s.chartSpec,mermaidSource:s.mermaidSource,tableData:s.tableData,
-motion:s.motion||(isVis?"static":motions[i % motions.length]),
-transition:((s.transition==="cut"||XFS.includes(s.transition))?s.transition:"fade"),
-fitMode:opts.qaDrill&&isVis?"cover":isVis?"contain":"cover",
-brightness:opts.qaDrill&&i===0?-0.35:0,contrast:1.0,
-durationSec:typeof s.durationSec==="number"&&s.durationSec>=1.5&&s.durationSec<=18?Number(s.durationSec.toFixed(2)):undefined,
-voice:opts.voice==="auto"?resolveVoice(s.voice||(i % 2?"grant":"harper")):resolveVoice(opts.voice),
-audioSpeed:typeof s.audioSpeed==="number"?Math.max(0.85,Math.min(1.35,s.audioSpeed)):1.0,
-audioVolume:typeof s.audioVolume==="number"?Math.max(0.5,Math.min(1.5,s.audioVolume)):1.0,
-grade:s.grade||"clean",
-pipPrompt:s.pipPrompt,pipPos:s.pipPos||"top_right",
-};
-});
-return{
-plan:{
-title:data.title||"Polli-Video-Director Film",
-styleBible:data.styleBible||"cinematic documentary photography, crisp lighting, cohesive color grade",
-aspect:opts.aspect,voice:opts.voice,
-subStyle:opts.subStyle!=="none"?opts.subStyle:(data.subStyle||"none"),
-subPos:opts.subPos||data.subPos||"bottom",
-subSize:opts.subSize||data.subSize||"md",
-musicPrompt:data.musicPrompt||"subtle ambient cinematic electronic underscore, no vocals",
-shots:normalized,
-},
-modelUsed,
-};
-}
-const pickVidModel=(s:PShot,o:any)=>
-o.videoModel!=="auto"?{model:o.videoModel,costUsd:o.videoModel.includes("h3")?0.25:0.05}:s.videoTier==="hero"?{model:VID_H3,costUsd:0.25}:{model:VID_FAST,costUsd:0.05};
-async function genImage(mcp:any,prompt:string,aspect:any,opts:any,stage:string,costs:any[],sig:AbortSignal){
-const cands=Array.from(new Set([opts.imageModel,...IMG_FB]));
-let last:unknown;
-for(const model of cands){
-try{
-const size=getImgSize(model,aspect);
-const res=await mcp("pollinations","generateImage",{prompt,model,size},sig);
-costs.push({stage,resource:`pollinations:${model}`,tier:"quest",usd:model.includes("schnell")?0.002:model.includes("mai-image")?0.005:0.004});
-return{url:mcpUrl(res),modelUsed:model};
-}catch(e){last=e;}
-}
-throw last instanceof Error?last:new Error("Image generation failed");
-}
-async function genShotVis(mcp:any,shot:PShot,plan:any,opts:any,costs:any[],sig:AbortSignal){
-if(shot.engine==="visuals_chart"&&shot.chartSpec){
-try{const r=await mcp("visuals","renderChart",{spec:shot.chartSpec},sig);costs.push({stage:`Shot ${shot.id}`,resource:"visuals:renderChart",tier:"quest",usd:0.0005});return{url:mcpUrl(r),isVideo:false,modelUsed:"visuals:renderChart"};}
-catch{shot.engine="ai_image";shot.fitMode="cover";}
-}
-if(shot.engine==="visuals_diagram"&&shot.mermaidSource){
-try{const r=await mcp("visuals","renderDiagram",{source:shot.mermaidSource},sig);costs.push({stage:`Shot ${shot.id}`,resource:"visuals:renderDiagram",tier:"quest",usd:0.0005});return{url:mcpUrl(r),isVideo:false,modelUsed:"visuals:renderDiagram"};}
-catch{shot.engine="ai_image";shot.fitMode="cover";}
-}
-if(shot.engine==="visuals_table"&&shot.tableData){
-try{const r=await mcp("visuals","renderTable",shot.tableData,sig);costs.push({stage:`Shot ${shot.id}`,resource:"visuals:renderTable",tier:"quest",usd:0.0004});return{url:mcpUrl(r),isVideo:false,modelUsed:"visuals:renderTable"};}
-catch{shot.engine="ai_image";shot.fitMode="cover";}
-}
-if(shot.engine==="ai_video"&&(opts.mode==="video"||opts.mode==="dynamic")){
-const p=pickVidModel(shot,opts);
-try{
-const r=await mcp("pollinations","generateVideo",{prompt:`${shot.visualPrompt || shot.title}. ${plan.styleBible}`,model:p.model,duration:5,aspectRatio:plan.aspect},sig);
-costs.push({stage:`Shot ${shot.id}`,resource:`pollinations:${p.model}`,tier:"paid",usd:p.costUsd});
-return{url:mcpUrl(r),isVideo:true,modelUsed:p.model};
-}catch{shot.engine="ai_image";shot.fitMode="cover";}
-}
-const full=`${shot.visualPrompt || shot.title}. ${plan.styleBible}. Clean editorial framing, balanced exposure, no watermark.`;
-const img=await genImage(mcp,full,plan.aspect,opts,`Shot ${shot.id}`,costs,sig);
-return{url:img.url,isVideo:false,modelUsed:img.modelUsed};
-}
-async function genNarr(mcp:any,shot:PShot,opts:any,costs:any[],sig:AbortSignal){
-const voice=shot.voice||resolveVoice(opts.voice);
-try{
-const r=await mcp("pollinations","generateAudio",{text:shot.narration,model:opts.ttsModel,voice,response_format:"mp3"},sig);
-costs.push({stage:`Shot ${shot.id}`,resource:`pollinations:${opts.ttsModel}`,tier:"quest",usd:0.0004});
-return mcpUrl(r);
-}catch{
-const r=await mcp("pollinations","generateAudio",{text:shot.narration,model:FB_TTS,voice:"nova",response_format:"mp3"},sig);
-costs.push({stage:`Shot ${shot.id}`,resource:`pollinations:${FB_TTS}`,tier:"quest",usd:0.0005});
-return mcpUrl(r);
-}
-}
-async function probeDur(mcp:any,url:string,costs:any[],label:string,sig:AbortSignal){
-const r=await mcp("ffmpeg","probeMedia",{source:url},sig);
-costs.push({stage:"Probe",resource:"ffmpeg:probeMedia",tier:"quest",usd:0.00003});
-try{
-const i=JSON.parse(mcpText(r))as{format?:{duration?:string|number};duration?:string|number;streams?:Array<{codec_type?:string;duration?:string|number;width?:number;height?:number}>};
-const p=Number(i.format?.duration??i.duration??i.streams?.[0]?.duration??5);
-const v=i.streams?.find((s)=>s.codec_type==="video");
-return{durationSec:Number.isFinite(p)&&p>0.5?p:5.0,width:v?.width,height:v?.height};
-}catch{return{durationSec:5.0};}
-}
-function fmtSrt(sec:number){
-const ms=Math.max(0,Math.round(sec * 1000));
-return `${String(Math.floor(ms / 3_600_000)).padStart(2, "0")}:${String(Math.floor((ms % 3_600_000) / 60_000)).padStart(2, "0")}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")},${String(ms % 1000).padStart(3, "0")}`;
-}
-function fmtAss(sec:number){
-const cs=Math.max(0,Math.round(sec * 100));
-return `${Math.floor(cs / 360000)}:${String(Math.floor((cs % 360000) / 6000)).padStart(2, "0")}:${String(Math.floor((cs % 6000) / 100)).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}`;
-}
-function buildAss(assets:any[],starts:number[],durs:number[],totalDur:number,plan:any){
-const{w,h}=DIMS[plan.aspect];
-const align=plan.subPos==="top"?8:plan.subPos==="center"?5:2;
-const baseFs=plan.subSize==="lg"?44:plan.subSize==="sm"?26:34;
-const styles:Record<SubStyle,string>={
-none:"",
-cinematic:`Style: Default,DejaVu Sans,${baseFs},&H00F5F2EB,&H000000FF,&H0012100E,&H64000000,0,0,0,0,100,100,1,0,1,2,1,${align},48,48,42,1`,
-youtube_bold:`Style: Default,DejaVu Sans,${baseFs + 4},&H004EC1F2,&H000000FF,&H000A0908,&H96000000,-1,0,0,0,100,100,0,0,1,3.5,2,${align},48,48,46,1`,
-neon_box:`Style: Default,DejaVu Sans,${baseFs},&H00FFFFFF,&H000000FF,&H00181613,&HC814110B,-1,0,0,0,100,100,0,0,3,10,0,${align},48,48,42,1`,
-minimal_lower:`Style: Default,DejaVu Sans,${baseFs - 2},&H00EAE5DC,&H000000FF,&H00181613,&H50000000,0,0,0,0,100,100,0.5,0,1,1.5,0,${align},56,56,34,1`,
-karaoke_gold:`Style: Default,DejaVu Sans,${baseFs + 2},&H006BD6FF,&H000000FF,&H0012100E,&H88000000,-1,0,0,0,100,100,0,0,1,3,1.5,${align},48,48,44,1`,
-};
-const header=`[Script Info]\nScriptType: v4.00+\nPlayResX: ${w}\nPlayResY: ${h}\nWrapStyle: 2\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n${styles[plan.subStyle] || styles.youtube_bold}\n\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text`;
-const events=assets.map((a,i)=>{
-const st=starts[i] + 0.1,en=Math.min(totalDur - 0.05,starts[i] + durs[i] - 0.15);
-const maxC=plan.aspect==="9:16"?22:36,words=(a.shot.caption||a.shot.narration).replace(/[{}]/g,"").replace(/\s+/g," ").trim().split(" ");const lns=[];let cur="";for(const wd of words){if((cur+" "+wd).trim().length>maxC&&cur){lns.push(cur);cur=wd;}else cur=(cur+" "+wd).trim();}if(cur)lns.push(cur);const txt=lns.slice(0,2).join("\\N");
-return `Dialogue: 0,${fmtAss(st)},${fmtAss(Math.max(st + 0.4, en))},Default,,0,0,0,,{\\fad(120,120)}${txt}`;
-});
-return `${header}\n${events.join("\n")}\n`;
-}
-function motionExpr(m:any,f:number){
-const p=`(0.5*(1-cos(PI*min(1,on/${f}))))`,cx="iw/2-(iw/zoom/2)",cy="ih/2-(ih/zoom/2)";
-switch(m){
-case "dolly_push":return{z:`1.0+0.12*${p}`,x:cx,y:cy};
-case "zoom_in":return{z:`1.0+0.09*${p}`,x:cx,y:cy};
-case "zoom_out":return{z:`1.12-0.12*${p}`,x:cx,y:cy};
-case "pan_left":return{z:"1.08",x:`(iw-iw/zoom)*(1-${p})`,y:cy};
-case "pan_right":return{z:"1.08",x:`(iw-iw/zoom)*${p}`,y:cy};
-case "tilt_up":return{z:"1.08",x:cx,y:`(ih-ih/zoom)*(1-${p})`};
-case "tilt_down":return{z:"1.08",x:cx,y:`(ih-ih/zoom)*${p}`};
-case "ken_burns_diag":return{z:`1.02+0.10*${p}`,x:`(iw-iw/zoom)*${p}`,y:`(ih-ih/zoom)*(1-${p})`};
-case "dramatic_punch":return{z:`1.0+0.16*min(1,pow(on/${f},0.45))`,x:cx,y:cy};
-case "handheld_drift":return{z:"1.07",x:`iw/2-(iw/zoom/2)+10*sin(on*0.09)`,y:`ih/2-(ih/zoom/2)+6*cos(on*0.07)`};
-default:return{z:"1.0",x:cx,y:cy};
-}
-}
-function gradeFilter(g?:any){
-if(g==="warm_cinema")return ",eq=saturation=1.12:contrast=1.05,colorbalance=rs=0.04:bs=-0.04";
-if(g==="teal_orange")return ",eq=contrast=1.08:saturation=1.14,colorbalance=rs=0.05:gs=-0.01:bs=0.05";
-if(g==="noir")return ",hue=s=0,eq=contrast=1.22";
-if(g==="vibrant")return ",eq=saturation=1.22:contrast=1.06";
-return "";
-}
-function shotVisNodes(a:any,vIdx:number,pipIdx:number,dur:number,plan:any,outTag:string,ss=1.0){
-const{w,h}=DIMS[plan.aspect],sw=Math.round((w*ss)/2)*2,sh=Math.round((h*ss)/2)*2,f=Math.ceil(dur*FPS);
-const fit=a.shot.fitMode??(a.shot.engine.startsWith("visuals_")?"contain":"cover");
-const br=a.shot.brightness??0,ct=a.shot.contrast??1.0,eq=(br!==0||ct!==1.0?`,eq=brightness=${br.toFixed(2)}:contrast=${ct.toFixed(2)}`:"")+gradeFilter(a.shot.grade);
-const base=pipIdx>=0?`vb_${outTag}`:outTag,L:string[]=[];
-if(a.isVideo)L.push(`[${vIdx}:v]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},fps=${FPS},tpad=stop_mode=clone:stop_duration=${dur.toFixed(2)},trim=duration=${dur.toFixed(2)},setpts=PTS-STARTPTS${eq},format=yuv420p[${base}]`);
-else if(fit==="contain")L.push(`[${vIdx}:v]scale=${Math.round(w*0.92)}:${Math.round(h*0.88)}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=#0b0f19,setsar=1,loop=loop=${f}:size=1:start=0,fps=${FPS},trim=duration=${dur.toFixed(2)},setpts=PTS-STARTPTS${eq},format=yuv420p[${base}]`);
-else{const{z,x,y}=motionExpr(a.shot.motion,f);L.push(`[${vIdx}:v]scale=${sw}:${sh}:force_original_aspect_ratio=increase,crop=${sw}:${sh},zoompan=z='${z}':x='${x}':y='${y}':d=${f}:s=${w}x${h}:fps=${FPS},trim=duration=${dur.toFixed(2)},setpts=PTS-STARTPTS${eq},format=yuv420p[${base}]`);}
-if(pipIdx>=0){const pw=Math.round((w*0.28)/2)*2,pos=a.shot.pipPos==="bottom_right"?"W-w-24:H-h-42":a.shot.pipPos==="top_left"?"24:24":"W-w-24:24";L.push(`[${pipIdx}:v]scale=${pw}:-2,pad=iw+6:ih+6:3:3:color=#f2c14e,loop=loop=${f}:size=1:start=0,fps=${FPS},trim=duration=${dur.toFixed(2)},setpts=PTS-STARTPTS[pip_${outTag}]`);L.push(`[${base}][pip_${outTag}]overlay=${pos}:shortest=1,format=yuv420p[${outTag}]`);}
-return L;
-}
-function buildFg(assets:any[],plan:any,musicIdx:any,trDur:number,burnAss:boolean){
-const{w,h}=DIMS[plan.aspect],lines:string[]=[];
-const shotDurs=assets.map((a)=>{const sp=Math.min(1.6,Math.max(0.65,Number(a.shot.audioSpeed)||1.0)),sa=Number.isFinite(a.audDur)&&a.audDur>0.2?a.audDur:4.5;return a.shot.durationSec?Math.max(1.8,Number(Math.max(a.shot.durationSec,sa/sp+0.15).toFixed(2))):Math.max(2.5,Number((sa/sp+0.5).toFixed(2)));});
-let elapsed=shotDurs[0],prevOff=0;const starts=[0],mids=[Number((shotDurs[0]*0.5).toFixed(2))],xfades:any[]=[],okTr=new Set(XFS);
-for(let i=1;i<assets.length;i++){const tr=assets[i].shot.transition||"fade",td=tr==="cut"?0.04:Math.min(trDur,shotDurs[i-1]*0.28,shotDurs[i]*0.28),offset=Math.max(prevOff+0.2,Number((elapsed-td).toFixed(2)));prevOff=offset;xfades.push({idx:i,td,offset,tr:tr==="cut"||!okTr.has(tr)?"fade":tr});starts.push(offset);mids.push(Number((offset+shotDurs[i]*0.5).toFixed(2)));elapsed=offset+shotDurs[i];}
-const totalDur=Number(elapsed.toFixed(2));let ic=0;
-for(let i=0;i<assets.length;i++){
-const a=assets[i],vIdx=ic++,aIdx=ic++,pipIdx=a.pipUrl?ic++:-1;
-lines.push(...shotVisNodes(a,vIdx,pipIdx,shotDurs[i],plan,`v${i}`,1.16));
-const delayMs=Math.round((starts[i]+0.1)*1000),sp=Math.min(1.6,Math.max(0.65,Number(a.shot.audioSpeed)||1.0)),vol=Math.min(2.0,Math.max(0.2,Number(a.shot.audioVolume)||1.0));
-lines.push(`[${aIdx}:a]aresample=44100:async=1,${AF}${Math.abs(sp-1)>0.02?`,atempo=${sp.toFixed(2)}`:""}${Math.abs(vol-1)>0.02?`,volume=${vol.toFixed(2)}`:""},adelay=${delayMs}|${delayMs},asetpts=PTS-STARTPTS[a${i}]`);
-}
-let curV="v0";
-for(const st of xfades){const outV=st.idx===assets.length-1?"vchain":`vx${st.idx}`;lines.push(`[${curV}][v${st.idx}]xfade=transition=${st.tr}:duration=${st.td.toFixed(2)}:offset=${st.offset.toFixed(2)}[${outV}]`);curV=outV;}
-if(assets.length===1)lines.push(`[v0]copy[vchain]`);
-lines.push(`color=c=#f2c14e:s=${w}x4:r=${FPS}:d=${totalDur.toFixed(2)}[pbar]`);
-lines.push(`[vchain][pbar]overlay=x='-W+(W*t/${totalDur.toFixed(2)})':y=H-4:shortest=1${burnAss?",ass=subtitles.ass":""},format=yuv420p[vout]`);
-if(assets.length===1)lines.push(`[a0]apad=whole_dur=${totalDur.toFixed(2)},atrim=0:${totalDur.toFixed(2)},${AL}[narration]`);
-else lines.push(`${assets.map((_,i)=>`[a${i}]`).join("")}amix=inputs=${assets.length}:duration=longest:normalize=0,apad=whole_dur=${totalDur.toFixed(2)},atrim=0:${totalDur.toFixed(2)},${AL}[narration]`);
-if(musicIdx!==null){lines.push(bgmF(musicIdx,totalDur));lines.push(`[narration][bgm]amix=inputs=2:duration=first:normalize=0:dropout_transition=2,alimiter=limit=0.95,${AF}[aout]`);}
-else lines.push(`[narration]${AF}[aout]`);
-const srt=assets.map((a,i)=>{const st=starts[i]+0.1,en=Math.min(totalDur-0.05,starts[i]+shotDurs[i]-0.15);return `${i+1}\n${fmtSrt(st)} --> ${fmtSrt(Math.max(st+0.4,en))}\n${a.shot.caption||a.shot.narration}\n`;}).join("\n");
-return{filtergraph:lines.join(";\n"),srt,ass:plan.subStyle!=="none"?buildAss(assets,starts,shotDurs,totalDur,plan):"",totalDurationSec:totalDur,shotMidpointsSec:mids};
-}
-const wsWrite=(mcp:any,files,sig:AbortSignal)=>mcp("computer","javascript",{code:`export default async()=>{const fs=await import("node:fs/promises");await fs.mkdir("/workspace/polli-director",{recursive:true});for(const[k,v]of Object.entries(${JSON.stringify(files)}))await fs.writeFile("/workspace/polli-director/"+k,v,"utf8");return{ok:true};};`},sig);
-async function pubScripts(mcp:any,filtergraph:string,srt:string,costs:any[],sig:AbortSignal){
-try{
-await wsWrite(mcp,{"filtergraph.txt":filtergraph,"subtitles.srt":srt},sig);
-costs.push({stage:"Compositor",resource:"computer:javascript",tier:"quest",usd:0.0002});
-const scriptUrl=mcpUrl(await mcp("computer","bash",{command:"assets publish /workspace/polli-director/filtergraph.txt"},sig));
-costs.push({stage:"Compositor",resource:"computer:bash",tier:"quest",usd:0.0002});
-let srtUrl:string|null=null;
-try{srtUrl=mcpUrl(await mcp("computer","bash",{command:"assets publish /workspace/polli-director/subtitles.srt"},sig));}catch{}
-return{scriptUrl,srtUrl};
-}catch{return{scriptUrl:null,srtUrl:null};}
-}
-function buildSegFg(a:any,dur:number,plan:any,assFile?:string){
-const fd=Math.min(0.32,dur*0.2),L=shotVisNodes(a,0,a.pipUrl?2:-1,dur,plan,"v0",1.0);
-L.push(`[v0]fade=t=in:st=0:d=${fd.toFixed(2)},fade=t=out:st=${Math.max(0.1,dur-fd).toFixed(2)}:d=${fd.toFixed(2)}${assFile?`,ass=${assFile}`:""},format=yuv420p[vout]`);
-const sp=Math.min(1.6,Math.max(0.65,Number(a.shot.audioSpeed)||1.0)),vol=Math.min(2.0,Math.max(0.2,Number(a.shot.audioVolume)||1.0));
-L.push(`[1:a]aresample=44100:async=1,${AF}${Math.abs(sp-1)>0.02?`,atempo=${sp.toFixed(2)}`:""}${Math.abs(vol-1)>0.02?`,volume=${vol.toFixed(2)}`:""},apad=whole_dur=${dur.toFixed(2)},atrim=0:${dur.toFixed(2)},${AL}[aout]`);
-return L.join(";");
-}
-async function renderCut(
-mcp:any,assets:any[],musicUrl:string|null,filtergraph:string,srt:string,ass:string,
-costs:any[],label:string,sig:AbortSignal,opts?:any,plan?:any,emit?:(c:string)=>void,
-){
-const hasPip=assets.some((a)=>Boolean(a.pipUrl)),needsAss=Boolean(ass);
-const durs=assets.map((a)=>{const sp=Math.min(1.6,Math.max(0.65,Number(a.shot.audioSpeed)||1.0));const sa=Number.isFinite(a.audDur)&&a.audDur>0.2?a.audDur:4.5;return a.shot.durationSec?Math.max(1.8,Number(Math.max(a.shot.durationSec,sa/sp+0.15).toFixed(2))):Math.max(2.5,Number((sa/sp+0.5).toFixed(2)));});
-const totalEst=durs.reduce((s,d)=>s+d,0);
-const useChunked=plan&&(opts?.heavyMode==="on"||assets.length>4||totalEst>28||(opts?.tgtDur??0)>28||needsAss||hasPip);
-const runChunkedVfs=async()=>{
-if(!plan)return null;
-try{
-const fMap:any={"subtitles.srt":srt};if(needsAss)fMap["subtitles.ass"]=ass;
-const listLines=[];
-for(let i=0;i<assets.length;i++){
-let subF="";
-if(needsAss){subF=`sub_${i}.ass`;fMap[subF]=buildAss([assets[i]],[0],[durs[i]],durs[i],plan);}
-fMap[`fg_${i}.txt`]=buildSegFg(assets[i],durs[i],plan,subF||undefined);
-listLines.push(`file '/workspace/polli-director/seg_${i}.mp4'`);
-}
-fMap["list.txt"]=listLines.join("\n")+"\n";
-fMap["jobs.json"]=JSON.stringify(assets.map((a,i)=>({i,v:a.visualUrl,a:a.audioUrl,p:a.pipUrl||""})));
-await wsWrite(mcp,fMap,sig);
-for(let bi=0;bi<assets.length;bi+=3){
-const bEnd=Math.min(assets.length,bi+3);
-const cmd=[
-"set -e","command -v ffmpeg >/dev/null 2>&1 || exit 42","cd /workspace/polli-director",
-`node -e 'const fs=require("fs"),cp=require("child_process");const jobs=JSON.parse(fs.readFileSync("jobs.json","utf8")).slice(${bi},${bEnd});const dl=async(u,p)=>{for(let k=0;k<2;k++){const r=await fetch(u);if(r.ok){fs.writeFileSync(p,Buffer.from(await r.arrayBuffer()));return;}}throw new Error("dl:"+u);};Promise.all(jobs.map(async j=>{await dl(j.v,"v_"+j.i);await dl(j.a,"a_"+j.i);if(j.p)await dl(j.p,"p_"+j.i);const ins=["-i","v_"+j.i,"-i","a_"+j.i,...(j.p?["-i","p_"+j.i]:[])];const go=(f)=>cp.execFileSync("ffmpeg",["-y",...ins,"-filter_complex_script",f,"-map","[vout]","-map","[aout]",...ENC,"-r","24","-video_track_timescale","24000",...AENC,"seg_"+j.i+".mp4"],{stdio:"pipe"});try{go("fg_"+j.i+".txt");}catch{fs.writeFileSync("fgn_"+j.i+".txt",fs.readFileSync("fg_"+j.i+".txt","utf8").replace(/,ass=sub_\d+\.ass/g,""));go("fgn_"+j.i+".txt");}})).catch(e=>{console.error(e);process.exit(1);});'`
-].join(" && ");
-await mcp("computer","bash",{command:cmd},sig);
-emit?.(`> [STAGE 3] VFS encoded segments ${bEnd}/${assets.length}...\n`);
-}
-const stitchCmd=["set -e","cd /workspace/polli-director"];
-if(musicUrl){
-stitchCmd.push(`node -e 'fetch(${JSON.stringify(musicUrl)}).then(r=>r.arrayBuffer()).then(b=>require("fs").writeFileSync("bgm.mp3",Buffer.from(b)))'`);
-stitchCmd.push(`ffmpeg -y -f concat -safe 0 -i list.txt -i bgm.mp3 -filter_complex "${bgmF(1,totalEst)};[0:a][bgm]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95,${AF}[aout]" -map 0:v -map "[aout]" -c:v copy -c:a aac -b:a 128k -movflags +faststart heavy_cut.mp4`);
-}else{
-stitchCmd.push(`ffmpeg -y -f concat -safe 0 -i list.txt -c copy -movflags +faststart heavy_cut.mp4`);
-}
-stitchCmd.push("assets publish /workspace/polli-director/heavy_cut.mp4");
-const compUrl=mcpUrl(await mcp("computer","bash",{command:stitchCmd.join(" && ")},sig));
-let compSrt:string|null=null;
-try{compSrt=mcpUrl(await mcp("computer","bash",{command:"assets publish /workspace/polli-director/subtitles.srt"},sig));}catch{}
-costs.push({stage:label,resource:"computer:bash",tier:"quest",usd:0.0005});
-return{videoUrl:compUrl,srtUrl:compSrt};
-}catch{return null;}
-};
-const runChunkedCloud=async()=>{
-if(!plan)throw new Error("Missing plan");
-const segUrls=[];
-for(let bi=0;bi<assets.length;bi+=3){
-const slice=assets.slice(bi,bi+3);
-const urls=await Promise.all(slice.map(async(a,k)=>{
-const idx=bi+k,fg=buildSegFg(a,durs[idx],plan);
-const srcs=[a.visualUrl,a.audioUrl,...(a.pipUrl?[a.pipUrl]:[])];
-const r=await mcp("ffmpeg","runFfmpeg",{sources:srcs,args:[...srcs.flatMap((_,si)=>["-i",`input${si}`]),"-filter_complex",fg,"-map","[vout]","-map","[aout]",...ENC,"-r","24",...AENC],outputExtension:"mp4"},sig);
-return mcpUrl(r);
-}));
-segUrls.push(...urls);
-emit?.(`> [STAGE 3] Cloud encoded segments ${segUrls.length}/${assets.length}...\n`);
-}
-const stitchSrcs=[...segUrls,...(musicUrl?[musicUrl]:[])];
-const catIn=segUrls.map((_,i)=>`[${i}:v][${i}:a]`).join("");
-const mIdx=segUrls.length;
-const catFg=musicUrl?`${catIn}concat=n=${segUrls.length}:v=1:a=1[vout][nar];${bgmF(mIdx,totalEst)};[nar][bgm]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95,${AF}[aout]`:`${catIn}concat=n=${segUrls.length}:v=1:a=1[vout][aout]`;
-const stArgs=[...stitchSrcs.flatMap((_,i)=>["-i",`input${i}`])];if(catFg.length>FF_LIM){const p=await pubScripts(mcp,catFg,srt,costs,sig);if(p.scriptUrl){stArgs.push("-filter_complex_script",`input${stitchSrcs.length}`);stitchSrcs.push(p.scriptUrl);}else stArgs.push("-filter_complex",catFg);}else stArgs.push("-filter_complex",catFg);stArgs.push("-map","[vout]","-map","[aout]",...ENC,...AENC,"-movflags","+faststart");
-const finalRes=await mcp("ffmpeg","runFfmpeg",{sources:stitchSrcs,args:stArgs,outputExtension:"mp4"},sig);
-costs.push({stage:label,resource:"ffmpeg:runFfmpeg",tier:"quest",usd:0.0004});
-return{videoUrl:mcpUrl(finalRes),srtUrl:null};
-};
-if(useChunked){
-const vfs=await runChunkedVfs();
-if(vfs)return{videoUrl:vfs.videoUrl,srtUrl:vfs.srtUrl,usedScript:true,usedComp:true};
-const cld=await runChunkedCloud();
-return{videoUrl:cld.videoUrl,srtUrl:cld.srtUrl,usedScript:false,usedComp:false};
-}
-const sources=[],args:string[]=[];
-for(const a of assets){
-args.push("-i",`input${sources.length}`);sources.push(a.visualUrl);
-args.push("-i",`input${sources.length}`);sources.push(a.audioUrl);
-if(a.pipUrl){args.push("-i",`input${sources.length}`);sources.push(a.pipUrl);}
-}
-if(musicUrl){args.push("-i",`input${sources.length}`);sources.push(musicUrl);}
-const safeFg=filtergraph.replace(/,ass=subtitles\.ass/g,""),compact=safeFg.replace(/\n/g,"");
-let usedScript=false,srtUrl:string|null=null;
-if(compact.length>FF_LIM){
-const pub=await pubScripts(mcp,safeFg,srt,costs,sig);
-if(!pub.scriptUrl)throw new Error(`Filtergraph (${compact.length} chars) exceeds 1024-char cap and publish failed`);
-srtUrl=pub.srtUrl;args.push("-filter_complex_script",`input${sources.length}`);sources.push(pub.scriptUrl);usedScript=true;
-}else args.push("-filter_complex",compact);
-args.push("-map","[vout]","-map","[aout]",...ENC,"-c:a","aac","-b:a","128k","-movflags","+faststart");
-try{
-const res=await mcp("ffmpeg","runFfmpeg",{sources,args,outputExtension:"mp4"},sig);
-costs.push({stage:label,resource:"ffmpeg:runFfmpeg",tier:"quest",usd:0.00025});
-return{videoUrl:mcpUrl(res),srtUrl,usedScript,usedComp:false};
-}catch(e){
-const vfs=await runChunkedVfs();
-if(vfs)return{videoUrl:vfs.videoUrl,srtUrl:vfs.srtUrl,usedScript:true,usedComp:true};
-throw e;
-}
-}
-async function extractSheet(mcp:any,videoUrl:string,count:number,dur:number,costs:any[],sig:AbortSignal){
-const cols=count<=4?2:3,rows=Math.ceil(count / cols);
-const fps=Math.max(0.1,Number((count / Math.max(1,dur)).toFixed(3)));
-const r=await mcp("ffmpeg","runFfmpeg",{sources:[videoUrl],args:["-i","input0","-vf",`fps=${fps},scale=480:-2,tile=${cols}x${rows}`,"-frames:v","1"],outputExtension:"png"},sig);
-costs.push({stage:"Visual QA",resource:"ffmpeg:runFfmpeg",tier:"quest",usd:0.00006});
-return mcpUrl(r);
-}
-async function runQa(polli:any,sheetUrl:string,plan:any,probe:{durationSec:number;width?:number;height?:number},expDur:number,usage:any,sig:AbortSignal){
-const sum=plan.shots.map((s,i)=>`Shot ${i + 1} (${s.engine}, motion=${s.motion}, fit=${s.fitMode}): ${s.title}`).join("\n");
-const{data,modelUsed}=await chatJson<QaReview>(polli,VIS_M,[
-{role:"system",content:`Senior Video QA Critic (GPT-6.1 Terra). Inspect contact sheet across alignment, exposure, framing, continuity, artifacts, legibility. Return ONLY JSON: {"pass":true|false,"score":1-10,"summary":"1-2 sentences","findings":[{"shotIndex":0,"severity":"high|medium|low","issue":"defect","fixAction":"switch_to_contain|adjust_exposure|regenerate_image|reduce_transition|none","newPrompt":"","brightnessDelta":0.06,"contrastDelta":1.08}]}. Dark UI passes.`},
-{role:"user",content:[{type:"text",text:`Film: "${plan.title}" (${plan.aspect}). Expected: ${expDur}s, probed: ${probe.durationSec.toFixed(2)}s.\n${sum}`},{type:"image_url",image_url:{url:sheetUrl}}]},
-],usage,sig);
-return{review:{pass:Boolean(data.pass),score:Number(data.score)||8,summary:data.summary||"Inspected.",findings:Array.isArray(data.findings)?data.findings:[]},modelUsed};
-}
-function buildHelp(){
-return [
-"# Polli-Video-Director v8.0",
-"Autonomous GPT-6.1 Terra Director: Exa Search, MAI Image 2.7 Flash & Voice (Auto multi-voice), ASS Subtitles, PiP, Dynamic Mode, 1-6 Subagents (up to 30m).",
-"- **Image-Only Budget Mode (Default `--image-only`)**: $0 paid video models (~$0.015/video). 11 camera motions + 11 transitions.",
-"- **Flags**: `--mode=image-only|dynamic|video` · `--dry-run` · `--aspect=16:9|9:16|1:1` · `--voice=auto|harper|priya|dhruv` · `--shots=2..60` · `--duration=15s..30m` · `--heavy-edit=auto|on|off` · `--subtitles=none|cinematic|youtube_bold|neon_box|minimal_lower|karaoke_gold` · `--sub-pos=bottom|center|top` · `--sub-size=sm|md|lg` · `--research=<q>` · `--music`",
-].join("\n");
-}
-const baseResp=(model:string)=>({id:`resp_${crypto.randomUUID()}`,object:"response",created_at:Math.floor(Date.now()/ 1000),model,status:"in_progress",error:null as{message:string;type:string}|null,incomplete_details:null,output:[] as unknown[],usage:{input_tokens:0,output_tokens:0,total_tokens:0}});
-export default async function agent({request,pollinations,mcp}:AgentCtx){
-let body:any;
-try{body=(await request.json())as ReqBody;}catch{return Response.json({error:{message:"Invalid JSON",type:"invalid_request_error"}},{status:400});}
-const stream=Boolean(body.stream),modelName=body.model||"NamanSoni78/Polli-Video-Director",conv=getHist(body.input);
-const runDirector=async(emit:(c:string)=>void)=>{
-const sig=request.signal,usage={input:0,output:0};
-const{text:cleanLatest,prefs,designSpec}=stripTags(conv.latestUser);
-if(isHelpQuery(cleanLatest)){emit(buildHelp());return usage;}
-if(isDirectLinkReq(cleanLatest)){emit(fmtLinks(conv.allAsst));return usage;}
-let promptText=cleanLatest;
-const isGo=/^(go|run|render|render it|proceed|do it|yes)\.?$/i.test(promptText)&&Boolean(conv.previousUser);
-if(isGo)promptText=stripTags(conv.previousUser).text.replace(/--(dry-run|plan-only)\b/gi,"").trim();
-const hasFlag=/--(dry-run|plan-only|qa-drill|mode=|image-only|low-budget|with-video|heavy-edit|duration=|shots=|subtitles=|research=)/i.test(promptText);
-let opts=parseOptions(promptText,prefs,designSpec);
-let resCtx="",subBrief="";
-if(!hasFlag&&!isGo){
-const dec=await routeTerra(pollinations,mcp,conv.messages,prefs,designSpec,usage,emit,sig);
-if(dec?.action==="reply"){if(dec.text)emit(dec.text);return usage;}
-if(dec?.action==="get_session_links"){emit(fmtLinks(conv.allAsst));return usage;}
-if(dec?.action==="plan_video"){opts=applyArgs(opts,dec.args,true);subBrief=dec.subBrief;resCtx=dec.resCtx;}
-else if(dec?.action==="produce_video"){opts=applyArgs(opts,dec.args,false);subBrief=dec.subBrief;resCtx=dec.resCtx;}
-else if(/\?|\b(how|what|why|design\.md|style guide|explain|help)\b/i.test(cleanLatest)&&!/\b(make|create|generate|render|produce) (a |me a )?(video|film|short|reel|trailer)\b/i.test(cleanLatest)){
-emit("Tell me what you want to create — I can brainstorm, search the web, draft a DESIGN.md, delegate subagents, or render a video.");
-return usage;
-}
-}
-const costs=[],logs:string[]=[];
-const log=(m:string)=>logs.push(`[${new Date().toISOString().slice(11, 19)}] ${m}`);
-const modeLabel=opts.mode==="dynamic"?"Dynamic Mode (AI Chooses Image vs Video)":opts.mode==="video"?`AI Video (${opts.videoModel === "auto" ? "minimax-h3 + wan-2.2-fast" : opts.videoModel})`:"Image-Only Budget Mode (Zero Video Models — MAI Image 2.7 Flash)";
-emit(`## Polli-Video-Director — ${opts.dryRun?"Dry-Run Blueprint":"Production Run"}\n\n**Brief:** ${opts.cleanPrompt.length>180?opts.cleanPrompt.slice(0,177)+"...":opts.cleanPrompt}\n**Mode:** ${modeLabel} · **Aspect:** ${opts.aspect} · **Voice:** \`${opts.voice}\`${opts.subStyle !== "none" ? ` · **Subtitles:** \`${opts.subStyle}\` (${opts.subPos}/${opts.subSize})`:""}${opts.hasMusic?" · **Music:** enabled":""}\n\n`);
-if (opts.resQ) {
-const rq = opts.resQ === "auto" ? opts.cleanPrompt.slice(0, 120) : opts.resQ;
-log(`[EXA] Searching live web for:${rq}`); emit(`>[EXA] Researching live web:"${rq}"...\n`);
-resCtx = `${resCtx}\n${await exaSearch(mcp,rq,costs,sig)}`.trim();
-}
-log("Stage 1: Planning...");
-const chapters = opts.tgtDur >= 90 ? Math.min(6, Math.max(2, Math.ceil(opts.tgtDur / 60))) : 1;
-let plan:any, plannerModel: string;
-if (chapters > 1) {
-const sm = `[SUBAGENT] Long-form target(${opts.tgtDur}s,max 30m):spawning ${chapters}parallel GPT-6.1 Terra chapter sub-directors...`;
-log(sm); emit(`>${sm}\n\n`);
-const cps = await Promise.all(Array.from({ length: chapters }, (_, ci) => {
-const pA = Math.round((ci / chapters) * 100), pB = Math.round(((ci + 1) / chapters) * 100);
-const act = ci === 0 ? "ACT 1 ONLY (0%-50% Opening & Setup — NO ending/outro)" : ci === chapters - 1 ? "FINAL ACT ONLY (Climax & Outro — DO NOT repeat opening/intro)" : `MIDDLE ACT ${ci + 1}/${chapters}(${pA}%-${pB}% ONLY — NO intro/outro repeat)`;
-return planProd(pollinations, { ...opts, shotCount: Math.max(2, Math.min(8, Math.ceil(opts.shotCount / chapters))), cleanPrompt: `${opts.cleanPrompt}\n[STRICT SEGMENT ${ci + 1}/${chapters}:${act}]` }, [resCtx, subBrief].filter(Boolean).join("\n\n"), usage, sig);
-}));
-plannerModel = cps[0].modelUsed;
-plan = { ...cps[0].plan, shots: cps.flatMap((c) => c.plan.shots).slice(0, 60).map((s, idx) => ({ ...s, id: idx + 1 })) };
-log(`[SUBAGENT] Merged ${chapters}chapter sub-directors into ${plan.shots.length}shots.`);
-} else {
-const s = await planProd(pollinations, opts, [resCtx, subBrief].filter(Boolean).join("\n\n"), usage, sig);
-plan = s.plan; plannerModel = s.modelUsed;
-}
-costs.push({stage:"Planning",resource:`chat:${plannerModel}`, tier:"quest",usd: 0.0003 });
-log(`Planned "${plan.title}"(${plan.shots.length}shots)via ${plannerModel}.`);
-emit(`### 1. Shot Plan:*${plan.title}*\n${plan.shots.map((s)=>`- **Shot ${s.id}** (\`${s.engine}\`, \`${s.motion}\` → \`${s.transition}\`): ${s.title}`).join("\n")}\n\n`);
-if (opts.dryRun) {
-const estQ = 0.0003 + plan.shots.length * 0.0004 + plan.shots.filter((s) => s.engine === "ai_image").length * 0.005 + 0.002;
-const estP = (opts.mode === "video" ? plan.shots.filter((s) => s.engine === "ai_video").reduce((sum, s) => sum + pickVidModel(s, opts).costUsd, 0) : 0) + (opts.hasMusic ? Math.min(30, plan.shots.length * 6) * 0.0025 : 0);
-emit([`### 2. Dry-Run Cost Estimate(No Media Rendered Yet)`, `|Tier|Estimated Full Render Cost|Spent Now|`, `|---|---|---|`, `|Quest Credit|$${estQ.toFixed(4)}|$0.0003|`, `|Paid Credit|$${estP.toFixed(4)}|$0.0000|`, `|**Total**|**$${(estQ + estP).toFixed(4)}**|**$0.0003**|`, "", `Reply **"go"** to render.`].join("\n"));
-return usage;
-}
-log("Stage 2: Generating assets...");
-emit(`>Stage 2:Generating ${plan.shots.length}visuals(${opts.imageModel})&MAI Voice narration(batched)...\n`);
-const assetsP = (async () => {
-const out: ShotAsset[] = [];
-for (let bi = 0; bi < plan.shots.length; bi += 3) {
-const batch = plan.shots.slice(bi, bi + 3);
-const done = await Promise.all(batch.map(async (shot): Promise<ShotAsset> => {
-const [vis, aud, pip] = await Promise.all([
-genShotVis(mcp, shot, plan, opts, costs, sig),
-genNarr(mcp, shot, opts, costs, sig),
-shot.pipPrompt ? genImage(mcp, `${shot.pipPrompt}. ${plan.styleBible}`, "16:9", opts, `Shot ${shot.id}PiP`, costs, sig).then((x) => x.url).catch(() => undefined) : Promise.resolve(undefined),
-]);
-const ap = await probeDur(mcp, aud, costs, `shot-${shot.id}-audio`, sig).catch(() => ({ durationSec: shot.durationSec || 4.5 }));
-return { shot, visualUrl: vis.url, pipUrl: pip, audioUrl: aud, audDur: ap.durationSec, isVideo: vis.isVideo, modelUsed: vis.modelUsed };
-}));
-out.push(...done);
-emit(`>[STAGE 2] Ready:${out.length}/${plan.shots.length}shots(visual + voice locked)\n`);
-}
-return out;
-})();
-const musicP: Promise<string | null> = opts.hasMusic
-? mcp("pollinations", "generateAudio", { text: plan.musicPrompt || "subtle cinematic underscore", model: opts.musicModel, duration: Math.min(30, plan.shots.length * 6), instrumental: true }, sig)
-.then((r) => { const d = Math.min(30, plan.shots.length * 6); costs.push({stage:"Music",resource:`pollinations:${opts.musicModel}`, tier:"paid",usd: Number((d * 0.0025).toFixed(4)) }); return mcpUrl(r); })
-.catch(() => null)
-: Promise.resolve(null);
-const [assets, musicUrl] = await Promise.all([assetsP, musicP]);
-log(`Generated ${assets.length}visuals + ${assets.length}narration tracks.`);
-let td = 0.45;
-const totalInputs = assets.reduce((c, a) => c + 2 + (a.pipUrl ? 1 : 0), 0);
-const musicIdx = musicUrl ? totalInputs : null;
-const burnAss = plan.subStyle !== "none";
-let comp = buildFg(assets, plan, musicIdx, td, burnAss);
-const s3 = `Stage 3:Compositing Cut v1(${comp.totalDurationSec}s @ ${FPS}fps,heavy-edit=${opts.heavyMode}${burnAss?`, ASS=${plan.subStyle}`:""})...`;
-log(s3); emit(`>${s3}\n`);
-const cut = await renderCut(mcp,assets,musicUrl,comp.filtergraph,comp.srt,comp.ass,costs,"Cut v1",sig,opts,plan,emit);
-const p1 = await probeDur(mcp, cut.videoUrl, costs, "cut-v1.mp4", sig);
-log(`Cut v1 rendered via ${cut.usedComp?"computer:bash":"ffmpeg:runFfmpeg"}:${cut.videoUrl}(${p1.durationSec.toFixed(2)}s).`);
-log("Stage 4: Vision QA...");
-emit(`>Stage 4:Running GPT-6.1 Terra 6-point Vision QA inspection...\n\n`);
-let sheetUrl = await extractSheet(mcp, cut.videoUrl, assets.length, p1.durationSec, costs, sig);
-const { review: qa1, modelUsed: vm } = await runQa(pollinations, sheetUrl, plan, p1, comp.totalDurationSec, usage, sig);
-costs.push({stage:"Visual QA",resource:`vision:${vm}`, tier:"quest",usd: 0.0004 });
-log(`Vision QA Pass 1(${vm}):pass=${qa1.pass},score=${qa1.score}/10 — ${qa1.summary}`);
-let finalUrl = cut.videoUrl, finalSrt = cut.srtUrl, healed = false, qa2: QaReview | null = null;
-const fixes: string[] = [];
-const actionable = qa1.findings.filter((f) => f.fixAction !== "none" && f.severity !== "low");
-if (!qa1.pass || actionable.length > 0) {
-for (const f of actionable) {
-const idx = Math.max(0, Math.min(assets.length - 1, f.shotIndex ?? 0)), t = assets[idx];
-if (f.fixAction === "switch_to_contain") { t.shot.fitMode = "contain"; fixes.push(`Shot ${idx + 1}:contain pad(${f.issue})`); }
-else if (f.fixAction === "adjust_exposure") { t.shot.brightness = f.brightnessDelta ?? 0.05; t.shot.contrast = f.contrastDelta ?? 1.06; fixes.push(`Shot ${idx + 1}:exposure fix(${f.issue})`); }
-else if (f.fixAction === "reduce_transition") { td = 0.25; fixes.push(`Timeline:0.25s xfade(${f.issue})`); }
-else if (f.fixAction === "regenerate_image" && !t.isVideo) {
-t.shot.visualPrompt = f.newPrompt || `${t.shot.visualPrompt},bright balanced exposure`;
-const reg = await genShotVis(mcp, t.shot, plan, opts, costs, sig);
-t.visualUrl = reg.url; t.modelUsed = reg.modelUsed;
-fixes.push(`Shot ${idx + 1}:regenerated via ${reg.modelUsed}`);
-}
-}
-if (fixes.length > 0) {
-healed = true; emit(`>Self-Healing Pass 2:Applying ${fixes.length}fix(es)and re-rendering...\n\n`);
-fixes.forEach((x) => log(`Self-Heal:${x}`));
-comp = buildFg(assets, plan, musicIdx, td, burnAss);
-const cut2 = await renderCut(mcp,assets,musicUrl,comp.filtergraph,comp.srt,comp.ass,costs,"Cut v2 (Healed)",sig,opts,plan,emit);
-finalUrl = cut2.videoUrl; finalSrt = cut2.srtUrl ?? finalSrt;
-sheetUrl = await extractSheet(mcp, finalUrl, assets.length, comp.totalDurationSec, costs, sig);
-try {
-const pc = await runQa(pollinations, sheetUrl, plan, { ...p1, durationSec: comp.totalDurationSec }, comp.totalDurationSec, usage, sig);
-qa2 = pc.review; costs.push({stage:"Visual QA (Post-Fix)",resource:`vision:${pc.modelUsed}`, tier:"quest",usd: 0.0004 });
-log(`Vision QA Pass 2:pass=${qa2.pass},score=${qa2.score}/10 — ${qa2.summary}`);
-} catch { log(`Cut v2 rendered:${finalUrl}`); }
-}
-}
-const qTot = costs.filter((c) => c.tier === "quest").reduce((s, c) => s + c.usd, 0);
-const pTot = costs.filter((c) => c.tier === "paid").reduce((s, c) => s + c.usd, 0);
-emit([
-`### 2. Final Video(${comp.totalDurationSec}s,${plan.aspect},${FPS}fps H.264 MP4)`,
-`- **Direct MP4 URL:** ${finalUrl}`,
-finalSrt ? `- **Subtitles(.srt):** ${finalSrt}` : "",
-`- **Contact Sheet:** ${sheetUrl}`, "",
-"```bash", `curl -L -o final.mp4 "${finalUrl}"`, "```", "",
-`![Visual QA Contact Sheet](${sheetUrl})`, "",
-`### 3. Visual QA&Self-Healing Log`,
-`- **Cut v1 Score:** ${qa1.score}/10(${qa1.pass?"Passed":"Defect Detected"})— ${qa1.summary}`,
-healed ? `- **Self-Healing Applied(${fixes.length}):**\n${fixes.map((x)=>`  - ${x}`).join("\n")}${qa2?`\n- **Cut v2 Post-Fix Verification:** ${qa2.score}/10 (${qa2.pass ? "PASS" : "Reviewed"}) — ${qa2.summary}`:""}` : `- **Result:** All frames passed visual inspection on first render.`, "",
-"```text", ...logs, "```", "",
-`### 4. Generated FFmpeg Compositor Code`, "```ffmpeg", comp.filtergraph, "```", "",
-`### 5. Itemized Cost Ledger`, `|Stage|Resource|Tier|Est. USD|`, `|---|---|---|---|`,
-...costs.map((c) => `|${c.stage}|\`${c.resource}\` | ${c.tier} | $${c.usd.toFixed(4)} |`),
-`| **Subtotal (Quest)** | — | quest | **$${qTot.toFixed(4)}** |`,
-`| **Subtotal (Paid)** | — | paid | **$${pTot.toFixed(4)}** |`,
-`| **Total** | — | — | **$${(qTot + pTot).toFixed(4)}** |`,
-].filter((l)=>l!==undefined).join("\n"));
-return usage;
-};
-const resp=baseResp(modelName),part={type:"output_text",text:"",annotations:[] as unknown[]};
-const msg={id:`msg_${crypto.randomUUID()}`,type:"message",status:"in_progress",role:"assistant",content:[part]};
-if(!stream){
-try{
-const u=await runDirector((c)=>{part.text +=c;});
-msg.status="completed";resp.status="completed";resp.output=[msg];
-resp.usage={input_tokens:u.input,output_tokens:u.output,total_tokens:u.input + u.output};
-return Response.json(resp);
-}catch(e){
-resp.status="failed";resp.error={message:e instanceof Error?e.message:"Director run failed",type:"director_error"};
-return Response.json(resp,{status:500});
-}
-}
-const sse=new ReadableStream<Uint8Array>({
-async start(ctrl){
-const enc=new TextEncoder();let seq=0;
-const emitEv=(t:string,f)=>ctrl.enqueue(enc.encode(`event: ${t}\ndata: ${JSON.stringify({ type: t, sequence_number: seq++, ...f })}\n\n`));
-const idx={item_id:msg.id,output_index:0,content_index:0};
-emitEv("response.created",{response:resp});emitEv("response.in_progress",{response:resp});
-emitEv("response.output_item.added",{output_index:0,item:{...msg,content:[]}});emitEv("response.content_part.added",{...idx,part});
-try{
-const u=await runDirector((d)=>{part.text +=d;emitEv("response.output_text.delta",{...idx,delta:d,logprobs:[]});});
-msg.status="completed";resp.status="completed";resp.output=[msg];
-resp.usage={input_tokens:u.input,output_tokens:u.output,total_tokens:u.input + u.output};
-emitEv("response.output_text.done",{...idx,text:part.text,logprobs:[]});
-emitEv("response.content_part.done",{...idx,part});emitEv("response.output_item.done",{output_index:0,item:msg});
-emitEv("response.completed",{response:resp});ctrl.enqueue(enc.encode("data: [DONE]\n\n"));
-}catch(e){const em=e instanceof Error?e.message:"Director run failed";emitEv("response.output_text.delta",{...idx,delta:`\n\n> [AGENT:ERROR] ${em}\n`,logprobs:[]});emitEv("error",{message:em});}
-finally{ctrl.close();}
-},
-});
-return new Response(sse,{headers:{"content-type":"text/event-stream","cache-control":"no-cache"}});
-}
+Click **Apply to DESIGN.md** to lock this flavor into your studio!`),{handled:!0}}if(U==="plan_video")return{handled:!1,fallbackAction:{action:"plan_video",args:b,subBrief:i.subBrief,resCtx:i.resCtx,modelUsed:y}};if(U==="produce_video")return{handled:!1,fallbackAction:{action:"produce_video",args:b,subBrief:i.subBrief,resCtx:i.resCtx,modelUsed:y}};if(U==="recomposite_saved_media")return{handled:!1,fallbackAction:{action:"recomposite",args:b,subBrief:i.subBrief,resCtx:i.resCtx,modelUsed:y}};if(U==="web_search"||U==="web_research"){let $=String(b.query||"");p(`> [AGENT:TOOL] Exa web search: "${$}"
+`);let S=await ot(e,$,n,g);S&&(i.resCtx=`${i.resCtx}
+${S}`.trim()),N(S||"No results.");continue}if(U==="delegate_subagents"){let $=Array.isArray(b.tasks)?b.tasks.slice(0,6):[],u=(await Promise.all($.map(async(c,k)=>{let F=String(c.role||`Specialist ${k+1}`).slice(0,40),R=String(c.instruction||"Assist").slice(0,260);p(`> [SUBAGENT:START] ${F} | ${R.slice(0,90)}
+`);let H=await Pt(t,F,R,d||i.resCtx,r,g);return p(`> [SUBAGENT:DONE] ${F} | ${H.replace(/\s+/g," ").slice(0,90)}
+`),`[${F}]: ${H}`}))).join(`
+
+`);i.subBrief=`${i.subBrief}
+${u}`.trim(),N(u||"Done.");continue}if(U==="computer_workspace"||U==="inspect_or_run_computer"){let $=b.runtime==="javascript"?"javascript":"bash",S=String(b.code_or_command||b.command||""),u=String(b.purpose||S.slice(0,70));p(`> [COMPUTER:MCP] ${u}
+`);try{let{txt:c}=$==="javascript"?await Re(e,S,g):await ee(e,S,g);N({ok:!0,output:c.slice(0,2400)||"OK"})}catch(c){N({ok:!1,error:c instanceof Error?c.message:String(c),hint:"Inspect error and fix command or switch runtime."})}continue}if(U==="plan_storyboard"){try{let $=we(o,b,!1),S=$.mode==="dynamic"?"Dynamic Mode":$.mode==="video"?"AI Video":"Image-Only Budget Mode";p(`## Polli-Video-Director \u2014 Production Run
+
+**Brief:** ${$.cleanPrompt.slice(0,180)}
+**Mode:** ${S} \xB7 **Aspect:** ${$.aspect} \xB7 **Voice:** \`${$.voice}\`${$.subStyle!=="none"?` \xB7 **Subtitles:** \`${$.subStyle}\` (${$.subPos}/${$.subSize})`:""}${$.hasMusic?" \xB7 **Music:** enabled":""}
+
+`);let u=await rt(t,$,[i.resCtx,i.subBrief,b.research_notes].filter(Boolean).join(`
+
+`),r,p,g);i.plan=u.plan,i.assets=u.plan.shots.map(c=>({shot:c,visualUrl:"",audioUrl:"",audDur:c.durationSec||4.5,isVideo:!1,modelUsed:""})),i.musicUrl=null,o=$,n.push({stage:"Planning",resource:`chat:${u.modelUsed}`,tier:"quest",usd:3e-4}),p(`### 1. Shot Plan: *${i.plan.title}*
+${i.plan.shots.map(c=>`- **Shot ${c.id}** (\`${c.engine}\`, \`${c.motion}\` \u2192 \`${c.transition}\`): ${c.title}`).join(`
+`)}
+
+`),await pe(e,{"plan.json":JSON.stringify(i.plan)},g).catch(()=>{}),N({ok:!0,title:i.plan.title,shots:i.plan.shots.length,aspect:i.plan.aspect,subStyle:i.plan.subStyle})}catch($){N({ok:!1,error:$ instanceof Error?$.message:String($)})}continue}if(U==="generate_media"){if(!i.plan||!i.assets.length){N({ok:!1,error:"Call plan_storyboard first."});continue}let $=Array.isArray(b.shot_ids)&&b.shot_ids.length?new Set(b.shot_ids.map(Number)):null,S=await ct(e,i,o,n,p,g,$,!!b.force_regen,b.music);await v(),N({ok:S.length===0,ready:i.assets.filter(u=>u.visualUrl&&u.audioUrl).length,total:i.assets.length,musicReady:!!i.musicUrl,failed:S});continue}if(U==="edit_project"){await m();let $=ut(i,b);p(`> [ASSET:REUSE] ${$}
+`),await v(),N({ok:!0,summary:$,shots:i.assets.length});continue}if(U==="render_video"){if(await m(),!i.plan||!i.assets.length){N({ok:!1,error:"No assets ready. Call plan_storyboard + generate_media first."});continue}let $=i.assets.filter(D=>D.visualUrl&&D.audioUrl);if(!$.length){N({ok:!1,error:"No generated visuals/audio found yet. Call generate_media first."});continue}let S={...o,heavyMode:b.heavy_edit||o.heavyMode},u=typeof b.transition_dur=="number"?b.transition_dur:.45,c={static_motion:!!b.static_motion,strip_subs:!!b.strip_subs,strip_pip:!!b.strip_pip,strip_music:!!b.strip_music,safe_audio:!!b.safe_audio},k=Object.values(c).some(Boolean),F=$.reduce((D,j)=>D+2+(j.pipUrl&&!c.strip_pip?1:0),0),R=i.musicUrl&&!c.strip_music?F:null,H=i.plan.subStyle!=="none"&&!c.strip_subs,P=Ce($,i.plan,R,u,H);p(`> Stage 3: Compositing Cut (${P.totalDurationSec}s @ ${K}fps${H?`, Subtitles=${i.plan.subStyle}`:""}${k?" \xB7 Self-Heal Flags Active":""})...
+`);try{let D=await je(e,$,c.strip_music?null:i.musicUrl,P.filtergraph,P.srt,P.ass,n,"Cut",g,S,i.plan,p,void 0,void 0,k?c:void 0);i.lastVideo=D.videoUrl,i.lastSrt=D.srtUrl;let j=await xe(e,D.videoUrl,n,g).catch(()=>({durationSec:P.totalDurationSec}));N({ok:!0,videoUrl:D.videoUrl,srtUrl:D.srtUrl,durationSec:j.durationSec,usedComp:D.usedComp})}catch(D){let j=D instanceof Error?D.message:String(D);p(`> [AGENT:HEAL] Render failed (${j.slice(0,110)}) \u2014 Terra diagnosing...
+`),N({ok:!1,error:j.slice(0,700),hint:"Retry render_video with static_motion/safe_audio/strip_subs/strip_pip/strip_music or edit_project."})}continue}if(U==="inspect_video_qa"){let $=String(b.video_url||i.lastVideo||"");if(!$||!i.plan){N({ok:!1,error:"No video_url available to inspect."});continue}try{p(`> Stage 4: Vision QA...
+`);let S=await xe(e,$,n,g).catch(()=>({durationSec:ne(i.assets).reduce((F,R)=>F+R,0)})),u=await Te(e,$,i.assets.length,S.durationSec,n,g);i.lastSheet=u;let{review:c,modelUsed:k}=await Ie(t,u,i.plan,S,ne(i.assets).reduce((F,R)=>F+R,0),r,g);n.push({stage:"Visual QA",resource:`vision:${k}`,tier:"quest",usd:4e-4}),N({ok:!0,sheetUrl:u,durationSec:S.durationSec,pass:c.pass,score:c.score,summary:c.summary,findings:c.findings})}catch(S){N({ok:!1,error:S instanceof Error?S.message:String(S)})}continue}N("Unknown tool.")}}return i.lastVideo?(p(`
+### Final Video
+- **Direct MP4 URL:** ${i.lastVideo}
+${i.lastSrt?`- **Subtitles (.srt):** ${i.lastSrt}
+`:""}${i.lastSheet?`- **Contact Sheet:** ${i.lastSheet}
+`:""}
+\`\`\`bash
+curl -L -o final.mp4 "${i.lastVideo}"
+\`\`\`
+`),{handled:!0}):{handled:!1,fallbackAction:null}}var It=()=>["# Polli-Video-Director v10.0","Autonomous Self-Healing GPT-6.1 Terra Director (10-Tool ReAct, Computer MCP, PNG Subs, $0 Reuse, Exa, MAI Image 2.7 Flash & MAI Voice, PiP, Subagents).","- **Image-Only Budget Mode (`--image-only`)**: $0 video models (~$0.015/video). 11 motions + 11 transitions.","- **Flags**: `--mode=image-only|dynamic|video` \xB7 `--dry-run` \xB7 `--aspect=16:9|9:16|1:1` \xB7 `--voice=auto|harper|priya|dhruv` \xB7 `--shots=2..60` \xB7 `--duration=15s..30m` \xB7 `--speed=0.5..3.5` \xB7 `--heavy-edit=auto|on|off` \xB7 `--subtitles=none|cinematic|youtube_bold|neon_box|minimal_lower|karaoke_gold` \xB7 `--sub-pos=bottom|center|top` \xB7 `--sub-size=sm|md|lg` \xB7 `--research=<q>` \xB7 `--music`"].join(`
+`),Vt=t=>({id:`resp_${crypto.randomUUID()}`,object:"response",created_at:Math.floor(Date.now()/1e3),model:t,status:"in_progress",error:null,incomplete_details:null,output:[],usage:{input_tokens:0,output_tokens:0,total_tokens:0}});async function Rt({request:t,pollinations:e,mcp:s}){let o;try{o=await t.json()}catch{return Response.json({error:{message:"Invalid JSON",type:"invalid_request_error"}},{status:400})}let a=!!o.stream,d=o.model||"NamanSoni78/Polli-Video-Director",l=_t(o.input),n=async m=>{let v=t.signal,h={input:0,output:0},{text:M,prefs:_,designSpec:x}=fe(l.latestUser);if(wt(M))return m(It()),h;if(vt(M))return m(tt(l.allAsst)),h;let y=M,w=/^(go|run|render|render it|proceed|do it|yes)\.?$/i.test(y)&&!!l.previousUser;w&&(y=fe(l.previousUser).text.replace(/--(dry-run|plan-only)\b/gi,"").trim());let C=/--(dry-run|plan-only|qa-drill|mode=|image-only|low-budget|with-video|heavy-edit|duration=|shots=|subtitles=|research=|speed=)/i.test(y),f=xt(y,_,x),U="",T="",b=null,N=bt(l.allAsst),$=[],S=[],u=A=>S.push(`[${new Date().toISOString().slice(11,19)}] ${A}`);if(!C&&!w){let A=await Tt(e,s,l,f,_,x,N,$,h,m,v);if(A.handled)return h;let E=A.fallbackAction;if(E?.action==="plan_video")f=we(f,E.args,!0),T=E.subBrief,U=E.resCtx;else if(E?.action==="produce_video")f=we(f,E.args,!1),T=E.subBrief,U=E.resCtx;else if(E?.action==="recomposite")f=we(f,E.args,!1),b=E.args;else if(/\?|\b(how|what|why|design\.md|style guide|explain|help)\b/i.test(M)&&!/\b(make|create|generate|render|produce) (a |me a )?(video|film|short|reel|trailer)\b/i.test(M))return m("Tell me what to create \u2014 I can chat, research, draft DESIGN.md, reuse media, or render."),h}let c,k,F=null;if(b){let A=N||await st(s,v);if(!A)return m("No saved media manifest yet. Tell me what video to create first."),h;let E=Ne(A),I={plan:E.plan,assets:E.assets,musicUrl:E.musicUrl},oe=ut(I,b);if(c=I.plan,k=I.assets,F=I.musicUrl,m(`## Polli-Video-Director \u2014 Zero-Waste Re-Composite
+
+> [ASSET:REUSE] ${oe}
+
+`),Array.isArray(b.regen_shots)&&b.regen_shots.length)for(let me of b.regen_shots){let V=k.find(re=>re.shot.id===Number(me));if(V){let re=await De(s,V.shot,c,f,$,v);V.visualUrl=re.url,V.modelUsed=re.modelUsed,u(`Regenerated Shot ${me}.`)}}}else{let A=f.mode==="dynamic"?"Dynamic Mode":f.mode==="video"?`AI Video (${f.videoModel==="auto"?"minimax-h3 + wan-2.2-fast":f.videoModel})`:"Image-Only Budget Mode (MAI Image 2.7 Flash)";if(m(`## Polli-Video-Director \u2014 ${f.dryRun?"Dry-Run Blueprint":"Production Run"}
+
+**Brief:** ${f.cleanPrompt.length>180?f.cleanPrompt.slice(0,177)+"...":f.cleanPrompt}
+**Mode:** ${A} \xB7 **Aspect:** ${f.aspect} \xB7 **Voice:** \`${f.voice}\`${f.subStyle!=="none"?` \xB7 **Subtitles:** \`${f.subStyle}\` (${f.subPos}/${f.subSize})`:""}${f.speedMul!==1?` \xB7 **Speed:** ${f.speedMul}x`:""}${f.hasMusic?" \xB7 **Music:** enabled":""}
+
+`),f.resQ){let V=f.resQ==="auto"?f.cleanPrompt.slice(0,120):f.resQ;u(`[EXA] Searching: ${V}`),m(`> [EXA] Researching live web: "${V}"...
+`),U=`${U}
+${await ot(s,V,$,v)}`.trim()}u("Stage 1: Planning...");let E=await rt(e,f,[U,T].filter(Boolean).join(`
+
+`),h,m,v);if(c=E.plan,$.push({stage:"Planning",resource:`chat:${E.modelUsed}`,tier:"quest",usd:3e-4}),u(`Planned "${c.title}" (${c.shots.length} shots) via ${E.modelUsed}.`),m(`### 1. Shot Plan: *${c.title}*
+${c.shots.map(V=>`- **Shot ${V.id}** (\`${V.engine}\`, \`${V.motion}\` \u2192 \`${V.transition}\`): ${V.title}`).join(`
+`)}
+
+`),f.dryRun){let V=3e-4+c.shots.length*4e-4+c.shots.filter(he=>he.engine==="ai_image").length*.005+.002,re=(f.mode==="video"?c.shots.filter(he=>he.engine==="ai_video").reduce((he,dt)=>he+it(dt,f).costUsd,0):0)+(f.hasMusic?Math.min(30,c.shots.length*6)*.0025:0);return m(["### 2. Dry-Run Cost Estimate (No Media Rendered Yet)","|Tier|Estimated Full Render Cost|Spent Now|","|---|---|---|",`|Quest Credit|$${V.toFixed(4)}|$0.0003|`,`|Paid Credit|$${re.toFixed(4)}|$0.0000|`,`|**Total**|**$${(V+re).toFixed(4)}**|**$0.0003**|`,"",'Reply **"go"** to render.'].join(`
+`)),h}u("Stage 2: Generating assets...");let I={plan:c,assets:c.shots.map(V=>({shot:V,visualUrl:"",audioUrl:"",audDur:V.durationSec||4.5,isVideo:!1,modelUsed:""})),musicUrl:null},oe=await ct(s,I,f,$,m,v,null,!1,f.hasMusic);if(oe.length)throw new Error(oe[0].error);k=I.assets,F=I.musicUrl,u(`Generated ${k.length} visuals + ${k.length} narration tracks.`);let me=et(c,k,F);await pe(s,{"manifest.json":me},v).catch(()=>{}),m(`> [ASSET:SAVED] ${k.length} shots locked
+<<MEDIA_MANIFEST>>${me}<</MEDIA_MANIFEST>>
+`)}let R=.45,H=k.reduce((A,E)=>A+2+(E.pipUrl?1:0),0),P=F?H:null,D=c.subStyle!=="none",j=Ce(k,c,P,R,D),_e=`Stage 3: Compositing Cut v1 (${j.totalDurationSec}s @ ${K}fps, heavy-edit=${f.heavyMode}${D?`, ASS=${c.subStyle}`:""})...`;u(_e),m(`> ${_e}
+`);let J=await je(s,k,F,j.filtergraph,j.srt,j.ass,$,"Cut v1",v,f,c,m,e,h),Y=await xe(s,J.videoUrl,$,v);u(`Cut v1 rendered via ${J.usedComp?"computer:bash":"ffmpeg:runFfmpeg"}: ${J.videoUrl} (${Y.durationSec.toFixed(2)}s).`),u("Stage 4: Vision QA..."),m(`> Stage 4: Vision QA...
+
+`);let te=await Te(s,J.videoUrl,k.length,Y.durationSec,$,v),{review:W,modelUsed:B}=await Ie(e,te,c,Y,j.totalDurationSec,h,v);$.push({stage:"Visual QA",resource:`vision:${B}`,tier:"quest",usd:4e-4}),u(`Vision QA Pass 1 (${B}): pass=${W.pass}, score=${W.score}/10 \u2014 ${W.summary}`);let z=J.videoUrl,X=J.srtUrl,be=!1,Q=null,q=[],le=W.findings.filter(A=>A.fixAction!=="none"&&A.severity!=="low");if(!W.pass||le.length>0){for(let A of le){let E=Math.max(0,Math.min(k.length-1,A.shotIndex??0)),I=k[E];if(A.fixAction==="switch_to_contain")I.shot.fitMode="contain",q.push(`Shot ${E+1}: contain pad (${A.issue})`);else if(A.fixAction==="adjust_exposure")I.shot.brightness=A.brightnessDelta??.05,I.shot.contrast=A.contrastDelta??1.06,q.push(`Shot ${E+1}: exposure fix (${A.issue})`);else if(A.fixAction==="reduce_transition")R=.25,q.push(`Timeline: 0.25s xfade (${A.issue})`);else if(A.fixAction==="regenerate_image"&&!I.isVideo){I.shot.visualPrompt=A.newPrompt||`${I.shot.visualPrompt}, bright balanced exposure`;let oe=await De(s,I.shot,c,f,$,v);I.visualUrl=oe.url,I.modelUsed=oe.modelUsed,q.push(`Shot ${E+1}: regenerated via ${oe.modelUsed}`)}}if(q.length>0){be=!0,m(`> Self-Healing Pass 2: Applying ${q.length} fix(es) and re-rendering...
+
+`),q.forEach(E=>u(`Self-Heal: ${E}`)),j=Ce(k,c,P,R,D);let A=await je(s,k,F,j.filtergraph,j.srt,j.ass,$,"Cut v2 (Healed)",v,f,c,m,e,h);z=A.videoUrl,X=A.srtUrl??X,te=await Te(s,z,k.length,j.totalDurationSec,$,v);try{let E=await Ie(e,te,c,{...Y,durationSec:j.totalDurationSec},j.totalDurationSec,h,v);Q=E.review,$.push({stage:"Visual QA (Post-Fix)",resource:`vision:${E.modelUsed}`,tier:"quest",usd:4e-4}),u(`Vision QA Pass 2: pass=${Q.pass}, score=${Q.score}/10 \u2014 ${Q.summary}`)}catch{u(`Cut v2 rendered: ${z}`)}}}let Se=A=>$.filter(E=>E.tier===A).reduce((E,I)=>E+I.usd,0),ve=Se("quest"),Me=Se("paid");return m([`### 2. Final Video (${j.totalDurationSec}s, ${c.aspect}, ${K}fps H.264 MP4)`,`- **Direct MP4 URL:** ${z}`,X?`- **Subtitles (.srt):** ${X}`:"",`- **Contact Sheet:** ${te}`,"","```bash",`curl -L -o final.mp4 "${z}"`,"```","",`![Visual QA Contact Sheet](${te})`,"","### 3. Visual QA & Self-Healing Log",`- **Cut v1 Score:** ${W.score}/10 (${W.pass?"Passed":"Defect Detected"}) \u2014 ${W.summary}`,be?`- **Self-Healing Applied (${q.length}):**
+${q.map(A=>`  - ${A}`).join(`
+`)}${Q?`
+- **Cut v2 Post-Fix Verification:** ${Q.score}/10 (${Q.pass?"PASS":"Reviewed"}) \u2014 ${Q.summary}`:""}`:"- **Result:** All frames passed visual inspection on first render.","","```text",...S,"```","","### 4. Generated FFmpeg Compositor Code","```ffmpeg",j.filtergraph,"```","","### 5. Itemized Cost Ledger","|Stage|Resource|Tier|Est. USD|","|---|---|---|---|",...$.map(A=>`|${A.stage}|\`${A.resource}\`|${A.tier}|$${A.usd.toFixed(4)}|`),`|**Subtotal (Quest)**|\u2014|quest|**$${ve.toFixed(4)}**|`,`|**Subtotal (Paid)**|\u2014|paid|**$${Me.toFixed(4)}**|`,`|**Total**|\u2014|\u2014|**$${(ve+Me).toFixed(4)}**|`].filter(Boolean).join(`
+`)),h},r=Vt(d),p={type:"output_text",text:"",annotations:[]},g={id:`msg_${crypto.randomUUID()}`,type:"message",status:"in_progress",role:"assistant",content:[p]};if(!a)try{let m=await n(v=>{p.text+=v});return g.status="completed",r.status="completed",r.output=[g],r.usage={input_tokens:m.input,output_tokens:m.output,total_tokens:m.input+m.output},Response.json(r)}catch(m){return r.status="failed",r.error={message:m instanceof Error?m.message:"Director run failed",type:"director_error"},Response.json(r,{status:500})}let i=new ReadableStream({async start(m){let v=new TextEncoder,h=0,M=(x,y)=>m.enqueue(v.encode(`event: ${x}
+data: ${JSON.stringify({type:x,sequence_number:h++,...y})}
+
+`)),_={item_id:g.id,output_index:0,content_index:0};M("response.created",{response:r}),M("response.in_progress",{response:r}),M("response.output_item.added",{output_index:0,item:{...g,content:[]}}),M("response.content_part.added",{..._,part:p});try{let x=await n(y=>{p.text+=y,M("response.output_text.delta",{..._,delta:y,logprobs:[]})});g.status="completed",r.status="completed",r.output=[g],r.usage={input_tokens:x.input,output_tokens:x.output,total_tokens:x.input+x.output},M("response.output_text.done",{..._,text:p.text,logprobs:[]}),M("response.content_part.done",{..._,part:p}),M("response.output_item.done",{output_index:0,item:g}),M("response.completed",{response:r}),m.enqueue(v.encode(`data: [DONE]
+
+`))}catch(x){let y=x instanceof Error?x.message:"Director run failed";M("response.output_text.delta",{..._,delta:`
+
+> [AGENT:ERROR] ${y}
+`,logprobs:[]}),M("error",{message:y})}finally{m.close()}}});return new Response(i,{headers:{"content-type":"text/event-stream","cache-control":"no-cache"}})}export{Rt as default};
